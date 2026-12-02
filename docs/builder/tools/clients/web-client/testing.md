@@ -30,21 +30,19 @@ const client = await MidenClient.createMock();
 The mock chain does not create blocks automatically — advance it with `proveBlock()` after each transaction batch. Between `proveBlock()` and subsequent reads, call `client.sync()` to hydrate the store.
 
 ```typescript
-import { MidenClient, type AccountTypeValue } from "@miden-sdk/miden-sdk";
-
-const FUNGIBLE_FAUCET: AccountTypeValue = 0;
+import { MidenClient, FaucetType } from "@miden-sdk/miden-sdk";
 
 const client = await MidenClient.createMock();
 
 const wallet = await client.accounts.create();
 const faucet = await client.accounts.create({
-  type: FUNGIBLE_FAUCET,
+  type: FaucetType.FungibleFaucet,
   symbol: "TEST",
   decimals: 8,
   maxSupply: 10_000_000n,
 });
 
-client.proveBlock();
+await client.proveBlock();
 await client.sync();
 
 await client.transactions.mint({
@@ -53,18 +51,22 @@ await client.transactions.mint({
   amount: 1000n,
 });
 
-client.proveBlock();
+await client.proveBlock();
 await client.sync();
 
 const result = await client.transactions.consumeAll({ account: wallet });
 console.log(`Consumed ${result.consumed} notes`);
 
-client.proveBlock();
+await client.proveBlock();
 await client.sync();
 
-const balance = await client.accounts.getBalance(wallet, faucet);
-console.log(`Balance: ${balance}`); // 1000n
+const updatedWallet = await client.accounts.get(wallet);
+if (!updatedWallet) throw new Error("Wallet not found after sync");
+const balance = updatedWallet.vault().getBalance(faucet.id());
+console.log(`Balance: ${balance}`); // Balance: 1000
 ```
+
+Read the refreshed account after syncing so its vault reflects the committed transaction.
 
 ## Dummy proving
 
@@ -80,7 +82,7 @@ The `MidenClient` class exposes a few methods that only make sense on mock clien
 
 ```typescript
 if (client.usesMockChain()) {
-  client.proveBlock();
+  await client.proveBlock();
 }
 
 const chainBytes     = await client.serializeMockChain();
@@ -115,20 +117,40 @@ const client = await MidenClient.createMock({
 
 ## Private-note transport
 
-The mock client ships its own in-memory note transport. The same `sendPrivate` / `fetchPrivate` flow works:
+The mock client ships its own in-memory note transport. The same `sendPrivate` / `fetchPrivate` flow works. `mockAtBlock()` supplies a proof for this mock-only example; a real transport requires the committed note's actual inclusion proof:
 
 ```typescript
-import { MidenClient } from "@miden-sdk/miden-sdk";
+import {
+  createP2IDNote,
+  NoteInclusionProof,
+  MidenClient,
+  FaucetType,
+} from "@miden-sdk/miden-sdk";
 
 const client = await MidenClient.createMock();
+const recipient = await client.accounts.create();
+const faucet = await client.accounts.create({
+  type: FaucetType.FungibleFaucet,
+  symbol: "TEST",
+  decimals: 8,
+  maxSupply: 10_000_000n,
+});
+
+const note = createP2IDNote({
+  from: faucet,
+  to: recipient,
+  assets: { token: faucet, amount: 1n },
+  type: "private",
+});
 
 await client.notes.sendPrivate({
-  note: "0xnote...",
-  to: "mtst1recipient...",
+  note,
+  to: recipient,
+  inclusionProof: NoteInclusionProof.mockAtBlock(0),
 });
 
 await client.notes.fetchPrivate();
 
 const notes = await client.notes.list();
-console.log(`Received ${notes.length} notes`);
+console.log(`Received ${notes.length} notes`); // Received 1 notes
 ```

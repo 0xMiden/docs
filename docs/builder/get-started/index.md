@@ -18,11 +18,11 @@ Key concepts you'll encounter:
 - **Accounts**: smart contracts that hold assets and execute code
 - **Notes**: messages that exchange data and assets between accounts — also programmable
 - **Assets**: tokens that can be fungible or non-fungible
-- **Privacy**: every transaction, note, and account in Miden is private by default — only the involved parties can view asset amounts or transfer details
+- **Privacy**: accounts and notes can be public or private. Private accounts keep their state offchain, while private notes hide their details behind commitments
 
 ## Getting started
 
-Follow these guides in order:
+Before creating or funding an account, [choose your network](../tools/network.md) and keep its client state separate. Then follow these guides in order:
 
 <CardGrid cols={2}>
   <Card title="Installation" href="./setup/installation" eyebrow="1. Set up">

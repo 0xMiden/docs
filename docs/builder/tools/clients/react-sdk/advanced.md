@@ -5,7 +5,7 @@ sidebar_position: 5
 
 # Advanced hooks
 
-Hooks beyond the core send / mint / consume trio: custom scripts, MASM compilation, session wallets, store backup, note serialization, and sync control.
+Hooks beyond the core send / mint / consume trio: custom scripts, transaction previews, MASM compilation, session wallets, store backup, note serialization, and sync control.
 
 ## `useTransaction`
 
@@ -13,7 +13,7 @@ General-purpose transaction runner that accepts either a prebuilt `TransactionRe
 
 ```tsx
 import { useTransaction } from "@miden-sdk/react";
-import { TransactionRequestBuilder } from "@miden-sdk/miden-sdk";
+import { AccountId } from "@miden-sdk/miden-sdk";
 
 const { execute, isLoading, stage } = useTransaction();
 
@@ -26,8 +26,8 @@ await execute({
 // Builder callback — receives the raw WebClient
 await execute({
   accountId: contractAccount,
-  request: (client) =>
-    new TransactionRequestBuilder()
+  request: async (client) =>
+    (await client.feeAwareTransactionRequestBuilder(AccountId.fromHex(contractAccount)))
       .withCustomScript(txScript)
       .build(),
 });
@@ -43,8 +43,109 @@ await execute({
 | `request` | `TransactionRequest` or `(client: WebClient) => TransactionRequest \| Promise<TransactionRequest>` |
 | `skipSync` | Skip pre-send auto-sync (default `false`) |
 | `privateNoteTarget` | Deliver private output notes to this account after commit (any `AccountRef` form) |
+| `anchor` | Execute against a reference block captured with `useChainAnchor`; omit for 0.17 multisig requests |
 
 The `privateNoteTarget` field is the 4-step pipeline shortcut: execute the tx, commit onchain, then auto-deliver the private note through the note transport to the target. Useful for "send private note" UIs where the recipient already has the React SDK running.
+
+## `useChainAnchor` and `usePreview`
+
+Use `usePreview` when a transaction summary is proposed on one client and authorized or executed on another. For a 0.17 multisig, build from `feeAwareTransactionRequestBuilder` and execute at the synced tip. The request carries the bound block that keeps its summary reproducible; no `ChainAnchor` is needed.
+
+Build and preview in separate UI steps. The prepared request is React state, so it becomes available on the render after `prepare()` completes:
+
+```tsx
+import { useState } from "react";
+import { useMiden, usePreview, useTransaction } from "@miden-sdk/react";
+import { AccountId } from "@miden-sdk/miden-sdk";
+import type {
+  TransactionRequest, TransactionRequestBuilder, TransactionSummary,
+} from "@miden-sdk/miden-sdk";
+
+type MultisigProposalProps = {
+  accountId: string; // hex account ID
+  buildRequest: (builder: TransactionRequestBuilder) => TransactionRequest | Promise<TransactionRequest>;
+  sendProposal: (request: Uint8Array, summary: Uint8Array) => Promise<void>;
+  collectAuthorization: (
+    summary: TransactionSummary,
+    request: TransactionRequest,
+  ) => Promise<TransactionRequest>;
+};
+
+function MultisigProposal({
+  accountId,
+  buildRequest,
+  sendProposal,
+  collectAuthorization,
+}: MultisigProposalProps) {
+  const { client, sync, runExclusive } = useMiden();
+  const { preview, isPreviewing } = usePreview();
+  const { execute, isLoading } = useTransaction();
+  const [request, setRequest] = useState<TransactionRequest | null>(null);
+  const [authorizedRequest, setAuthorizedRequest] =
+    useState<TransactionRequest | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [isAuthorizing, setIsAuthorizing] = useState(false);
+  const busy = isPreparing || isPreviewing || isAuthorizing || isLoading;
+
+  const prepare = async () => {
+    if (!client) return;
+    setAuthorizedRequest(null);
+    setRequest(null);
+    setIsPreparing(true);
+    try {
+      await sync();
+      const builder = await runExclusive(() =>
+        client.feeAwareTransactionRequestBuilder(AccountId.fromHex(accountId)),
+      );
+      setRequest(await buildRequest(builder));
+    } finally {
+      setIsPreparing(false);
+    }
+  };
+
+  const previewAndShare = async () => {
+    if (!client || !request) return;
+    setAuthorizedRequest(null);
+    setIsAuthorizing(true);
+    try {
+      await sync();
+      const syncHeight = await runExclusive(() => client.getSyncHeight());
+      if (syncHeight < Math.max(0, ...request.blockNumbers())) {
+        throw new Error("The client has not synced to the proposal's bound block");
+      }
+      const summary = await preview({ accountId, request });
+      await sendProposal(request.serialize(), summary.serialize());
+      setAuthorizedRequest(await collectAuthorization(summary, request));
+    } finally {
+      setIsAuthorizing(false);
+    }
+  };
+
+  const executeAuthorized = async () => {
+    if (!authorizedRequest) return;
+    await execute({ accountId, request: authorizedRequest });
+    setAuthorizedRequest(null);
+  };
+
+  return (
+    <>
+      <button onClick={prepare} disabled={!client || busy}>
+        Build proposal
+      </button>
+      <button onClick={previewAndShare} disabled={!request || busy}>
+        Preview and share
+      </button>
+      <button onClick={executeAuthorized} disabled={!authorizedRequest || busy}>
+        Execute authorized request
+      </button>
+    </>
+  );
+}
+```
+
+`buildRequest` adds the application's actions to the supplied builder. Keep its auth arguments intact: do not call `withFeeConversionSalt` or `withAuthArg`. `collectAuthorization` gathers signatures and returns the same request with authorization advice attached. Co-signers deserialize the received request, sync to its declared blocks, derive its summary without an anchor, and compare commitments before signing.
+
+`preview()` does not sync automatically and rejects with `TRANSACTION_ALREADY_AUTHORIZED` when no additional authorization is needed; execute directly in that case. `useChainAnchor` remains available for other flows whose summary binds the execution reference block. Pass the same anchor to preview and execute, and free it when finished.
 
 ## `useExecuteProgram`
 
@@ -83,6 +184,7 @@ const { component, txScript, noteScript, isReady } = useCompile();
 // Account component
 const counterComponent = await component({
   code: counterContractCode,
+  namespace: "external_contract::counter_contract",
   slots: [StorageSlot.emptyValue("miden::tutorials::counter")],
 });
 
@@ -90,13 +192,13 @@ const counterComponent = await component({
 const script = await txScript({
   code: `
     use external_contract::counter_contract
-    begin
+
+    @transaction_script
+    pub proc main
       call.counter_contract::increment_count
     end
   `,
-  libraries: [
-    { namespace: "external_contract::counter_contract", code: counterContractCode },
-  ],
+  libraries: [{ component: counterComponent }],
 });
 
 // Note script — use the @note_script attribute on a library proc
@@ -121,33 +223,64 @@ const attachScript = await noteScript({
 Drives the "session wallet" pattern — create a throw-away wallet, wait for a funding note, consume it, then hand control back to your app. Useful for one-off interactions that shouldn't touch a long-lived account.
 
 ```tsx
-import { useSessionAccount } from "@miden-sdk/react";
+import { useMiden, useSessionAccount } from "@miden-sdk/react";
+import { getWasmOrThrow } from "@miden-sdk/miden-sdk/lazy";
 
-const { initialize, sessionAccountId, isReady, step, error, reset } =
-  useSessionAccount({
-    // Called with the new session wallet's bech32 ID once it's created.
-    // Your code is responsible for actually sending funds to it — e.g. by
-    // triggering a send from a main wallet elsewhere in the app.
-    fund: async (sessionAccountId) => {
-      await sendFromMainWallet(sessionAccountId);
-    },
-    assetId: usdcFaucetId,      // optional
-    walletOptions: { storageMode: "private" },
-    pollIntervalMs: 3_000,      // default 3_000
-    maxWaitMs: 60_000,          // default 60_000
-  });
+// Resolve the numeric authentication enum once, before rendering this module.
+const { AuthScheme } = await getWasmOrThrow();
 
-await initialize();
-// step progresses: "idle" → "creating" → "funding" → "consuming" → "ready"
+export function SessionWallet({
+  fund,
+}: {
+  fund: (sessionAccountId: string) => Promise<void>;
+}) {
+  const { isReady: clientReady } = useMiden();
+  const { initialize, sessionAccountId, isReady, step, error, reset } =
+    useSessionAccount({
+      // The callback receives the new wallet's hex ID. Send a funding note
+      // containing native fee tokens, plus any assets the session needs.
+      fund,
+      walletOptions: {
+        storageMode: "private",
+        authScheme: AuthScheme.AuthRpoFalcon512,
+      },
+      pollIntervalMs: 3_000,
+      maxWaitMs: 60_000,
+    });
+
+  return (
+    <>
+      <button
+        onClick={() => void initialize().catch(console.error)}
+        disabled={!clientReady || step !== "idle"}
+      >
+        {step === "idle" ? "Start session" : step}
+      </button>
+      {isReady && <p>Session ready: {sessionAccountId}</p>}
+      {error && <p role="alert">{error.message}</p>}
+      <button onClick={reset}>Reset session</button>
+    </>
+  );
+}
 ```
+
+In React SDK 0.17.0, pass the raw numeric authentication enum explicitly, as above; the
+hook's default resolves to an undefined enum member. The `fund` callback belongs
+to your application. It must register the account if the network requires an
+invitation, then supply a note containing the native fee asset so the new wallet
+can pay for its first consume transaction.
+
+Funding notes must be consumable at the last synced block; the hook waits while they are block-locked.
+
+The flow progresses through `idle` → `creating` → `funding` → `consuming` → `ready`. The hook reaches `ready` after submitting the consumption transaction; it does not wait for on-chain confirmation.
 
 `UseSessionAccountReturn`:
 
 | Field | Description |
 | --- | --- |
 | `initialize()` | Kicks off the create → fund → consume flow |
-| `sessionAccountId` | bech32 ID of the session wallet once created |
-| `isReady` | `true` after the funding note has been consumed |
+| `sessionAccountId` | Hex ID of the session wallet once created |
+| `isReady` | `true` after the funding-note consumption transaction has been submitted |
 | `step` | `SessionAccountStep` — one of the five states above |
 | `error` | Non-null if any step failed |
 | `reset()` | Clears session data (and any persisted state under `storagePrefix`) |
@@ -156,7 +289,7 @@ Session state persists under the configurable `storagePrefix` (default `"miden-s
 
 ## `useExportStore` / `useImportStore`
 
-Back up and restore the entire local store as a JSON dump. Handy for wallet backup/restore UIs.
+Back up and restore the entire local store as a JSON dump. Handy for wallet backup/restore UIs. Use a dump from a compatible SDK version. Store import is not a migration from the v0.16 data format to v0.17.
 
 ```tsx
 import { useExportStore, useImportStore, useMidenClient } from "@miden-sdk/react";
@@ -179,6 +312,9 @@ await importStore(uploadedDump, storeName, { skipSync: false });
 ## `useImportNote` / `useExportNote`
 
 Serialize notes to bytes for QR delivery or import notes handed over out-of-band. These complement the private-note transport layer — use the transport when the recipient is online, and QR/bytes when they aren't.
+
+`exportNote` requires an output-note ID tracked by this client. An
+imported input note alone is insufficient and returns `No output note found`.
 
 ```tsx
 import { useExportNote, useImportNote } from "@miden-sdk/react";

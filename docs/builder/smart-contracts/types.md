@@ -25,7 +25,7 @@ $$
 ```rust
 use miden::{felt, Felt};
 
-// Compile-time literal (validated at compile time)
+// Literal construction (validated when evaluated)
 let zero = felt!(0);
 let one = felt!(1);
 let answer = felt!(42);
@@ -42,7 +42,10 @@ let o = Felt::ONE;
 ```
 
 :::info `felt!()` range limitation
-The `felt!()` macro currently only accepts values up to `u32::MAX` (4,294,967,295). For larger values, use `Felt::new(...).unwrap()` or handle the error. This limitation may be lifted in a future release.
+The `felt!()` macro accepts integer literals representable as `u64` and
+validates them through `Felt::new(...).unwrap()`. An out-of-field literal
+panics when evaluated; it is not currently rejected by `cargo check`. For
+runtime values, use the fallible `Felt::new(...)` and handle the error.
 :::
 
 ### Arithmetic
@@ -100,6 +103,8 @@ let sum = a.saturating_add(b); // safe addition
 let diff = a.saturating_sub(b); // no underflow
 let result = Felt::new(sum).unwrap();
 ```
+
+Saturating arithmetic prevents `u64` overflow, but the result can still be outside the field. The final `unwrap()` panics if `sum >= p`; handle that conversion explicitly when the inputs are not bounded.
 :::
 
 ### Advanced operations
@@ -113,9 +118,13 @@ let inv = f.inv();      // Panics if f == felt!(0)
 // Exponentiation: base^exponent mod p
 let result = f.exp(felt!(3));  // 7^3 mod p = 343
 
-// Power of 2: computes 2^self
-let power = felt!(10).pow2();  // 2^10 = 1024 (panics if self > 63)
+// Squaring: f^2
+let square = f * f;       // 7^2 mod p = 49
 ```
+
+:::caution Squaring in contract code
+In the contract-target implementation of `miden-field` 0.35.0, `Felt::square()` calls the `pow2` intrinsic, which computes `2^f` rather than `f^2`. Use `f * f` as shown above: for `felt!(7)`, this gives 49 rather than 128.
+:::
 
 ## Word — Four field elements
 
@@ -184,11 +193,11 @@ let cooldown = config.b.as_canonical_u64();
 
 ## Asset
 
-`Asset` represents either a fungible or non-fungible asset. In v0.15 contract code it is **two words** — a `key` (an asset vault key identifying the asset class and composition) and a `value` (encoding the fungible amount or non-fungible data).
+`Asset` represents either a fungible or non-fungible asset. In contract code it is **two words** — an `id: AssetId` (the asset ID used by the vault) and a `value` (encoding the fungible amount or non-fungible data).
 
 ```rust
 pub struct Asset {
-    pub key: Word,
+    pub id: AssetId,
     pub value: Word,
 }
 ```
@@ -199,34 +208,35 @@ pub struct Asset {
 
 | Word     | Field | Content |
 |----------|-------|---------|
-| `key`    | `a`   | `0` |
-| `key`    | `b`   | `0` |
-| `key`    | `c`   | Faucet ID suffix plus metadata byte |
-| `key`    | `d`   | Faucet ID prefix |
+| `id.inner` | `a`   | `0` |
+| `id.inner` | `b`   | `0` |
+| `id.inner` | `c`   | Faucet ID suffix plus metadata byte |
+| `id.inner` | `d`   | Faucet ID prefix |
 | `value`  | `a`   | Amount |
 | `value`  | `b`   | `0` |
 | `value`  | `c`   | `0` |
 | `value`  | `d`   | `0` |
 
-**Non-fungible assets** (NFTs):
+**Non-fungible assets** (the standard `NonFungibleAsset` encoding):
 
 | Word     | Field | Content |
 |----------|-------|---------|
-| `key`    | `a`   | Data hash element 0 |
-| `key`    | `b`   | Data hash element 1 |
-| `key`    | `c`   | Faucet ID suffix plus metadata byte |
-| `key`    | `d`   | Faucet ID prefix |
-| `value`  | `a..d`| Data payload (implementation-defined) |
+| `id.inner` | `a`   | Data hash element 0 |
+| `id.inner` | `b`   | Data hash element 1 |
+| `id.inner` | `c`   | Faucet ID suffix plus metadata byte |
+| `id.inner` | `d`   | Faucet ID prefix |
+| `value`  | `a..d`| Data hash elements 0–3 |
 
-The low metadata byte in `key.c` encodes `AssetComposition` in bits 0-1 and the callback flag in bit 2. Use the protocol helpers instead of hand-decoding this byte.
+The low metadata byte in `id.inner.c` encodes version 1 in bits 0-3 and `AssetComposition` in bits 4-5; bits 6-7 are reserved and must be zero. Whether assets invoke callbacks is encoded in the faucet account ID when that account is built. Use the `AssetId` readers instead of hand-decoding the metadata.
 
 ### Working with assets
 
 ```rust
-use miden::{Asset, Word, felt};
+use miden::{Asset, AssetId, Word, felt};
 
-// Build a fungible asset from key + value words.
-// Fungible key = [0, 0, faucet_suffix_with_metadata, faucet_prefix],
+// Build a fungible asset from ID + value words supplied by the host.
+// Fungible ID = [0, 0, faucet_suffix_with_metadata, faucet_prefix],
+// with low metadata byte 0x11 (version 1, fungible composition).
 // fungible value = [amount, 0, 0, 0].
 let asset = Asset::new(
     Word::from([felt!(0), felt!(0), faucet_suffix_with_metadata, faucet_prefix]),
@@ -236,17 +246,17 @@ let asset = Asset::new(
 // Read the amount (fungible): first limb of `value`.
 let amount: u64 = asset.value.a.as_canonical_u64();
 
-// Build a fungible asset from faucet ID + amount via the SDK helper.
-use miden::asset;
-let asset = asset::create_fungible_asset(faucet_id, felt!(1000), false);
-
-// Build a non-fungible asset.
-let nft = asset::create_non_fungible_asset(faucet_id, data_hash, false);
+// Assets passed into contract procedures are already constructed by the host.
+// Use the typed ID when querying the active account vault.
+let asset_id: AssetId = asset.id;
+let is_present = miden::active_account::has_asset(asset_id);
 ```
 
 :::note Asset on the host side
-On the client / host side, `Asset` is an enum (`Asset::Fungible(_) | Asset::NonFungible(_)`) exposed from `miden-protocol`, with `to_key_word()` / `to_value_word()` / `from_key_value_words()` helpers. Inside a Rust contract the SDK exposes the two-word `Asset` struct shown above.
+On the client / host side, `miden-protocol` exposes `Asset` as an `AssetId` plus an `AssetValue`, with `id()` / `value()` / `to_id_word()` / `to_value_word()` / `from_id_and_value_words()` helpers. Inside a Rust contract the SDK exposes the two-word struct shown above, with `value` still a `Word`.
 :::
+
+See the protocol v0.17 definitions of [Asset](https://github.com/0xMiden/protocol/blob/v0.17.0/crates/miden-protocol/src/asset/mod.rs) and [AssetId](https://github.com/0xMiden/protocol/blob/v0.17.0/crates/miden-protocol/src/asset/vault/asset_id.rs) for the host types and encoding rules.
 
 ## AccountId
 

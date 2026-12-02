@@ -32,7 +32,7 @@ rustc --version
 <summary>Expected output</summary>
 
 ```text
-rustc 1.93.0-nightly (fa3155a64 2025-09-30)
+rustc 1.99.0 (...)  # or newer to build the compiler from source
 ```
 
 </details>
@@ -43,17 +43,20 @@ For TypeScript development with the Miden Web Client, you'll need Node.js and Ya
 
 **Install Node.js:**
 
-```bash title=">_ Terminal"
-# Install Node.js using the official installer or package manager
-# For macOS with Homebrew:
-brew install node
+On macOS with Homebrew:
 
-# For Ubuntu/Debian:
+```bash title=">_ macOS"
+brew install node
+```
+
+On Ubuntu/Debian:
+
+```bash title=">_ Ubuntu/Debian"
 curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
 sudo apt-get install -y nodejs
-
-# For Windows, download from nodejs.org
 ```
+
+On Windows, use the Node.js installer from nodejs.org.
 
 **Install Yarn:**
 
@@ -89,7 +92,7 @@ cargo install midenup
 ```
 
 :::info
-Until published to crates.io, install using: `cargo install --git https://github.com/0xMiden/midenup.git`
+To install from source instead, name the package explicitly — the repository contains more than one binary: `cargo install --git https://github.com/0xMiden/midenup.git midenup`
 :::
 
 **Initialize midenup**
@@ -118,15 +121,11 @@ which miden
 
 **Install Miden Toolchain**
 
-Install the latest stable Miden components:
+Install the public testnet toolchain and make it the default:
 
 ```bash title=">_ Terminal"
-midenup install stable
+midenup install testnet && midenup override testnet
 ```
-
-:::note
-You may see `No artifact found. Proceeding to install from source` during installation. This is expected — it means pre-built binaries aren't available for your platform, so midenup compiles components from source. This can take 15-30 minutes.
-:::
 
 ### Verify Installation
 
@@ -134,13 +133,17 @@ Check that everything is working correctly:
 
 ```bash title=">_ Terminal"
 midenup show active-toolchain
+miden client --help
 ```
 
 <details>
 <summary>Expected output</summary>
 
 ```text
-stable
+testnet
+CLI actions
+Usage: miden client <COMMAND>
+...
 ```
 
 </details>
@@ -157,12 +160,39 @@ echo $PATH | tr ':' '\n' | grep cargo
 
 **"config error: missing field" when running `miden client` commands**
 
-If you have config files from a previous Miden installation, they may be incompatible with the current version. Delete the old config and database, then re-initialize:
+If a previous `miden-client.toml` is incompatible with the current client, move
+only that file aside and re-initialize the same scope and network. The CLI loads
+`./.miden/miden-client.toml` from the current directory first, then falls back to
+the global configuration (`$MIDEN_CLIENT_HOME/miden-client.toml` when that
+variable is set, otherwise `~/.miden/miden-client.toml`).
+
+For example, to regenerate a local configuration without deleting its database
+or keys, replace `<NETWORK>` with that configuration's network. Keep any existing
+backup rather than overwriting it:
 
 ```bash title=">_ Terminal"
-rm -f miden-client.toml store.sqlite3
-miden client init
+mv -i .miden/miden-client.toml .miden/miden-client.toml.previous
+miden client init --local --network <NETWORK>
 ```
+
+For a global configuration, move the corresponding global
+`miden-client.toml` aside and omit `--local`. Review the regenerated store and
+keystore paths before making transactions, especially if the previous file used
+custom paths.
+
+Regenerating this file does not migrate an older database or make state from one
+network usable on another. The [v0.17 Rust SDK release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.17.0)
+requires a new client database. Account and note export files now use Protobuf,
+so files exported by v0.16 cannot be decoded by the v0.17 client. Keep a backup
+of the old store and keystore while setting up the new client state, and rebuild
+your `.masp` packages with the matching toolchain.
+
+Do not use `miden client clear-config` for migration or configuration switching.
+It recursively removes the entire local `.miden/` directory, including the
+store and private keys; when no local `.miden/` directory exists, it falls back
+to removing the global directory. Its confirmation prompt does not enumerate
+that state. Use it only for confirmed disposable client state after preserving
+anything you need.
 
 ## Set Up a Project
 
@@ -175,7 +205,10 @@ miden new my-test-project
 cd my-test-project
 ```
 
-If successful, you'll see a new directory with Miden project files. For each Rust code example in the following pages, add a new binary under `integration/src/bin/` and run it with `cargo run --bin <name> --release`.
+If successful, you'll see a new directory with Miden project files. The generated `rust-toolchain.toml` selects the Rust toolchain and components required by the project.
+
+For each Rust code example in the following pages, add a new binary under
+`integration/src/bin/` and run it with `cargo run --bin <name> --release`.
 
 ### TypeScript Project
 
@@ -184,7 +217,7 @@ The TypeScript examples use the [`@miden-sdk/miden-sdk`](https://www.npmjs.com/p
 ```bash title=">_ Terminal"
 npm create vite@latest miden-app -- --template vanilla-ts
 cd miden-app
-npm install @miden-sdk/miden-sdk@^0.15.0
+npm install @miden-sdk/miden-sdk@0.17.1
 ```
 
 Open `src/main.ts` and replace its contents with a simple entry point that calls your demo:

@@ -5,7 +5,10 @@ sidebar_position: 4
 
 # Mutation hooks
 
-Mutation hooks own the full transaction lifecycle — execute, prove, submit — and serialize under the Web SDK's concurrency lock so two components can't corrupt the WASM state.
+Transaction-producing hooks handle execution, proving, and submission. In React SDK 0.17.0, locking is not uniform across hooks: `useMultiSend` and `useImportAccount` do not use the provider's shared concurrency lock. Await these operations before starting other client operations.
+
+These examples assume the provider configuration from [Setup](./setup.md).
+For automatic delivery of private notes, configure its `noteTransportUrl` setting.
 
 Two result-shape families show up across this page:
 
@@ -38,20 +41,29 @@ Polling helpers (`useWaitForCommit`, `useWaitForNotes`) are simpler still — th
 
 See [setup](./setup.md#hook-result-conventions) for the `TransactionStage` progression.
 
+A successful result or `stage: "complete"` does not generally mean the transaction has been confirmed onchain. Use `useWaitForCommit` when confirmation is required. Private sends through `useSend` (without `returnNote`) and `useMultiSend` wait for confirmation before delivering notes through the transport.
+
 ## `useCreateWallet`
 
 Creates a new wallet account. Returns the `Account` object.
 
+With the 0.17.0 packages, pass the low-level authentication enum explicitly.
+The React hooks' default refers to an enum member missing from the high-level
+SDK export, causing `invalid enum value passed`. Obtain the numeric enum from
+`getWasmOrThrow()` as shown below for wallets, faucets, and seed imports.
+
 ```tsx
-import { useCreateWallet, AuthScheme } from "@miden-sdk/react";
+import { useCreateWallet } from "@miden-sdk/react";
+import { getWasmOrThrow } from "@miden-sdk/miden-sdk/lazy";
 
 function NewWalletButton() {
   const { createWallet, wallet, isCreating, error } = useCreateWallet();
 
   const handleCreate = async () => {
+    const { AuthScheme } = await getWasmOrThrow();
     const account = await createWallet({
       storageMode: "private",                    // "private" | "public" (default private)
-      authScheme: AuthScheme.AuthRpoFalcon512,   // default
+      authScheme: AuthScheme.AuthRpoFalcon512,
     });
     console.log("Created:", account.bech32id());
   };
@@ -67,7 +79,7 @@ function NewWalletButton() {
 | Field | Default | Description |
 | --- | --- | --- |
 | `storageMode` | `"private"` | `"private"` / `"public"` |
-| `authScheme` | `AuthScheme.AuthRpoFalcon512` | Signing scheme |
+| `authScheme` | Pass explicitly in 0.17.0 | Numeric WASM signing scheme |
 | `initSeed` | random | 32-byte seed for deterministic account-ID derivation |
 
 ## `useCreateFaucet`
@@ -76,16 +88,19 @@ Creates a fungible-token faucet.
 
 ```tsx
 import { useCreateFaucet } from "@miden-sdk/react";
+import { getWasmOrThrow } from "@miden-sdk/miden-sdk/lazy";
 
 function NewFaucetButton() {
   const { createFaucet, faucet, isCreating } = useCreateFaucet();
 
   const handleCreate = async () => {
+    const { AuthScheme } = await getWasmOrThrow();
     const created = await createFaucet({
       tokenSymbol: "TEST",
       decimals: 8,             // default 8
       maxSupply: 10_000_000n,  // number | bigint
       storageMode: "public",   // default "private"; public allows FPI reads
+      authScheme: AuthScheme.AuthRpoFalcon512,
     });
     console.log("Faucet:", created.bech32id());
   };
@@ -101,10 +116,11 @@ function NewFaucetButton() {
 | Field | Default | Description |
 | --- | --- | --- |
 | `tokenSymbol` | required | Display symbol (e.g. `"USDC"`) |
+| `tokenName` | `tokenSymbol` | Human-readable token name |
 | `maxSupply` | required | `bigint \| number` |
 | `decimals` | `8` | Token decimals |
 | `storageMode` | `"private"` | Public faucets are discoverable/readable onchain |
-| `authScheme` | `AuthScheme.AuthRpoFalcon512` | Signing scheme |
+| `authScheme` | Pass explicitly in 0.17.0 | Numeric WASM signing scheme |
 
 ## `useSend`
 
@@ -152,6 +168,8 @@ function SendForm({ from, to, usdcFaucetId }: Props) {
 | `returnNote` | — | Return the `Note` object in the result (for out-of-band delivery, QR codes, etc.) |
 
 `SendResult`: `{ txId: string; note: Note | null }`. `note` is non-null only when `returnNote: true`.
+
+In 0.17.0, `returnNote: true` creates a plain P2ID note and returns it for the application to deliver; it does not send it through the note transport. This path ignores `attachment`, `recallHeight`, and `timelockHeight`, so omit those options when requesting the note object. Combining an `attachment` with either height option is rejected, regardless of `returnNote`.
 
 ## `useMultiSend`
 
@@ -258,7 +276,8 @@ await swap({
 Imports an account by ID (fetches from network), by previously-exported file, or by seed.
 
 ```tsx
-import { useImportAccount, AuthScheme } from "@miden-sdk/react";
+import { useImportAccount } from "@miden-sdk/react";
+import { getWasmOrThrow } from "@miden-sdk/miden-sdk/lazy";
 
 const { importAccount, account, isImporting, error } = useImportAccount();
 
@@ -269,6 +288,7 @@ const imported = await importAccount({
 });
 
 // By seed — public accounts only
+const { AuthScheme } = await getWasmOrThrow();
 await importAccount({
   type: "seed",
   seed: initSeed,        // Uint8Array
@@ -292,11 +312,13 @@ Polling helpers for transaction confirmation and note inbox arrivals. Both are m
 
 Signature: `waitForCommit(txId, options?)` — `txId` is positional (hex string or `TransactionId`), `options` are merged with defaults.
 
+Pass `result.txId` for `useSend`. The other transaction-producing hooks listed above return `result.transactionId`.
+
 ```tsx
 import { useWaitForCommit } from "@miden-sdk/react";
 
 const { waitForCommit } = useWaitForCommit();
-await waitForCommit(result.txId, {
+await waitForCommit(result.txId, { // result from useSend
   timeoutMs: 30_000,  // default 10_000
   intervalMs: 1_000,  // default 1_000
 });

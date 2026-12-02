@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # Transactions
 
-`client.transactions` is the resource namespace for everything that mutates onchain state: sending, minting, consuming, swapping, running custom scripts, and inspecting history. Every mutation method handles the full lifecycle — execute, prove, submit — in one call.
+`client.transactions` is the resource namespace for sending, minting, consuming, swapping, running custom scripts, and inspecting transaction history. The simplified operations below handle the full lifecycle — execute, prove, submit — in one call.
 
 ## Simplified operations
 
@@ -70,10 +70,10 @@ const { txId } = await client.transactions.consume({
   notes: [noteId1, noteId2],  // note references — hex strings, NoteIds, records, or Notes
 });
 
-// Single note also accepted directly, no array needed
+// A different, unconsumed note can also be passed directly, without an array.
 await client.transactions.consume({
   account: wallet,
-  notes: noteId1,
+  notes: noteId3,
 });
 ```
 
@@ -92,7 +92,7 @@ if (result.txId) {
 await client.transactions.consumeAll({ account: wallet, maxNotes: 5 });
 ```
 
-`result.remaining > 0` signals pagination — call `consumeAll` again to drain the rest.
+`result.remaining > 0` signals pagination — call `consumeAll` again to drain the rest. Both counts include only notes consumable at the last synced block; `remaining === 0` does not mean that there are no block-locked notes.
 
 ### `swap`
 
@@ -134,21 +134,73 @@ await client.transactions.waitFor(txId.toHex(), {
 
 `waitFor` throws on rejection or timeout.
 
-## Preview (dry run)
+## Preview transactions awaiting authorization
 
-Run any of the simplified operations as a dry-run to inspect its effects without submitting to the network. The return type is a `TransactionSummary`.
+`preview()` derives the `TransactionSummary` that an account is being asked to authorize without proving or submitting the transaction. It only returns a summary when authorization is still pending, such as a multisig request that has not reached its threshold:
 
 ```typescript
 const summary = await client.transactions.preview({
   operation: "send",
-  account: wallet,
+  account: multisigAccount,
   to: recipient,
   token: faucet,
   amount: 100n,
 });
 ```
 
-`operation` accepts `"send"`, `"mint"`, `"consume"`, and `"swap"`.
+If the account already authorizes the request, execution succeeds without producing a pending summary and `preview()` rejects with `TRANSACTION_ALREADY_AUTHORIZED`. Submit that transaction normally instead. The built-in preview operations follow the same rule. Use `operation: "custom"` when previewing a pre-built `TransactionRequest`, as in the cross-client flow below.
+
+### Keep a cross-client summary reproducible
+
+A 0.17 multisig summary commits to the bound block in its auth arguments. Build the request with `feeAwareTransactionRequestBuilder`, send the serialized request with the summary, and let each participant preview or execute it at its current synced tip:
+
+```typescript
+import { TransactionRequest, TransactionSummary } from "@miden-sdk/miden-sdk";
+
+// Proposer: build once, then share that exact request.
+await client.sync();
+const request = (
+  await client.feeAwareTransactionRequestBuilder(multisigAccount, {
+    approvalExpirationDelta: 100,
+  })
+)
+  .withCustomScript(txScript)
+  .build();
+const summary = await client.transactions.preview({
+  operation: "custom",
+  account: multisigAccount,
+  request,
+});
+
+const requestBytes = request.serialize();
+const summaryBytes = summary.serialize();
+await sendProposal(requestBytes, summaryBytes);
+
+// Co-signer or executor: sync to at least the proposal's declared blocks.
+const receivedRequest = TransactionRequest.deserialize(requestBytes);
+const proposedSummary = TransactionSummary.deserialize(summaryBytes);
+await client.sync();
+if ((await client.getSyncHeight()) < Math.max(0, ...receivedRequest.blockNumbers())) {
+  throw new Error("The client has not synced to the proposal's bound block");
+}
+const derivedSummary = await client.transactions.preview({
+  operation: "custom",
+  account: multisigAccount,
+  request: receivedRequest,
+});
+
+if (derivedSummary.toCommitment().toHex() !== proposedSummary.toCommitment().toHex()) {
+  throw new Error("The request does not match the proposed summary");
+}
+
+// The application collects signatures and attaches the authorization advice.
+const authorizedRequest = await collectAuthorization(derivedSummary, receivedRequest);
+await client.transactions.submit(multisigAccount, authorizedRequest);
+```
+
+Do not pass an `anchor` for this multisig flow or call `withFeeConversionSalt` / `withAuthArg` on its builder: these setters replace the auth arguments it already carries. Inspect the summary's account delta and input/output notes before signing. If the approval expires, build a new proposal and collect authorization again.
+
+`ChainAnchor` still serves flows whose summary binds the execution reference block. Capture it with `captureAnchor(request)` and pass that same anchor to preview and submit; execute while the node still retains that block's account state.
 
 ## Custom transaction scripts (`execute`)
 
@@ -162,16 +214,14 @@ const client = await MidenClient.createTestnet();
 const script = await client.compile.txScript({
   code: `
     use external_contract::counter_contract
-    begin
+
+    @transaction_script
+    pub proc main
       call.counter_contract::increment_count
     end
   `,
-  libraries: [
-    {
-      namespace: "external_contract::counter_contract",
-      code: counterContractCode,
-    },
-  ],
+  // Reuse the component installed on contractAccount.
+  libraries: [{ component: counterComponent }],
 });
 
 const { txId } = await client.transactions.execute({
@@ -194,6 +244,7 @@ const client = await MidenClient.createTestnet();
 // Compile the foreign contract to get a procedure hash
 const counterComponent = await client.compile.component({
   code: counterContractCode,
+  namespace: "external_contract::counter_contract",
   slots: [StorageSlot.emptyValue("miden::tutorials::counter")],
 });
 const getCountHash = counterComponent.getProcedureHash("get_count");
@@ -202,26 +253,28 @@ const script = await client.compile.txScript({
   code: `
     use external_contract::count_reader_contract
     use miden::core::sys
-    begin
+
+    @transaction_script
+    pub proc main
+      padw padw padw padw
       push.${getCountHash}
-      push.${counterAccount.id().suffix()}
       push.${counterAccount.id().prefix()}
+      push.${counterAccount.id().suffix()}
       call.count_reader_contract::copy_count
       exec.sys::truncate_stack
     end
   `,
-  libraries: [
-    { namespace: "external_contract::count_reader_contract", code: countReaderCode },
-  ],
+  // Reuse the component installed on countReaderAccount.
+  libraries: [{ component: countReaderComponent }],
 });
 
 const { txId } = await client.transactions.execute({
   account: countReaderAccount.id(),
   script,
   foreignAccounts: [
-    // Bare reference — client fetches storage requirements automatically
+    // A bare reference is sufficient here because get_count reads a value slot.
     counterAccount.id(),
-    // Or with explicit storage requirements:
+    // Storage-map entries require explicit storage requirements:
     // { id: counterAccount.id(), storage: requirements },
   ],
 });
@@ -235,23 +288,23 @@ const { txId } = await client.transactions.execute({
 const script = await client.compile.txScript({
   code: `
     use external_contract::counter_contract
-    begin
+
+    @transaction_script
+    pub proc main
       call.counter_contract::get_count
     end
   `,
-  libraries: [
-    { namespace: "external_contract::counter_contract", code: counterContractCode },
-  ],
+  libraries: [{ component: counterComponent }],
 });
 
 const stack = await client.transactions.executeProgram({
   account: contractAccount.id(),
   script,
-  foreignAccounts: [counterAccount.id()],
 });
 
-// stack is a FeltArray — 16 elements representing the final stack
-const count = stack.get(0).asInt();
+// Node.js returns Felt[]; browser WASM returns the FeltArray wrapper.
+const first = Array.isArray(stack) ? stack[0] : stack.get(0);
+const count = first.asInt();
 console.log("Count:", count);
 ```
 
@@ -266,9 +319,9 @@ Options:
 
 ## Manual `TransactionRequest`
 
-For full control over note inputs and outputs — e.g. emitting multiple custom output notes from one transaction — build a `TransactionRequest` yourself and pass it to `submit`.
+For full control over note inputs and outputs — e.g. emitting multiple output notes from one transaction — build a `TransactionRequest` yourself and pass it to `submit`.
 
-The builder accepts WASM array classes (`NoteArray`, `NoteDetailsAndTagArray`, `NoteRecipientArray`) rather than plain TS arrays. This is unusual but required by the underlying wasm-bindgen interface: the array types take ownership of their elements and are explicitly disposable.
+The builder accepts WASM array classes (`NoteArray`, `NoteDetailsAndTagArray`, `NoteRecipientArray`) rather than plain TypeScript arrays.
 
 ```typescript
 import {
@@ -286,7 +339,6 @@ for (const note of outputNotes) {
 }
 
 const request = new TransactionRequestBuilder()
-  .withCustomScript(transactionScript)
   .withOwnOutputNotes(ownOutputs)
   .build();
 
@@ -304,13 +356,13 @@ Expected-note hints are also available:
 ```typescript
 const request = new TransactionRequestBuilder()
   .withOwnOutputNotes(ownOutputs)
-  .withExpirationDelta(10) // expires 10 blocks after submission
+  .withExpirationDelta(10) // expires 10 blocks after the reference block
   .build();
 
 await client.transactions.submit(wallet, request);
 ```
 
-`withExpirationDelta()` composes with `withCustomScript()` — the builder applies the expiration at the request level regardless of how the script was provided. You can still set expiration inside the script itself when you need a different rule; the two paths don't interact.
+`withExpirationDelta()` cannot be combined with `withCustomScript()`; `build()` rejects that combination. A custom script must set its expiration through the transaction context instead.
 
 ## Remote proving
 
@@ -337,7 +389,11 @@ await client.transactions.send({
 
 Query past transactions through `client.transactions.list()`.
 
+The `expiredBefore` filter was removed in v0.16. Expiry is resolved during state sync: sync first and inspect each transaction record's status. `{ status: "uncommitted" }` selects pending transactions, not expired transactions.
+
 ```typescript
+await client.sync();
+
 // All transactions
 const all = await client.transactions.list();
 
@@ -346,9 +402,6 @@ const uncommitted = await client.transactions.list({ status: "uncommitted" });
 
 // By ID
 const specific = await client.transactions.list({ ids: [txId1, txId2] });
-
-// By expiration
-const expired = await client.transactions.list({ expiredBefore: 1000 });
 ```
 
 Each record exposes:
@@ -368,7 +421,7 @@ for (const tx of all) {
   tx.finalAccountState().toHex();
 
   tx.inputNoteNullifiers().map((n) => n.toHex());
-  tx.outputNotes().toString();
+  tx.outputNotes().notes().map((note) => note.id().toString());
 }
 ```
 
