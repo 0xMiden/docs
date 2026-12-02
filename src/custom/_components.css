@@ -715,11 +715,16 @@ article tbody tr:hover {
   background: var(--color-surface);
 }
 
-/* Inline code inside tables stays legible */
+/* Inline code inside tables stays legible. Long identifiers (error constants,
+   MASM paths) have no break opportunity, so let them wrap inside the cell
+   instead of widening the table past its container. */
+.theme-doc-markdown th code,
 .theme-doc-markdown td code,
+article th code,
 article td code {
   font-size: 13px;
   padding: 1px 4px;
+  overflow-wrap: anywhere;
 }
 
 /* ==========================================
