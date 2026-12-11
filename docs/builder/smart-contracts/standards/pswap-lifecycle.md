@@ -65,7 +65,7 @@ Before advertising a route, confirm the solver owner, supported faucet pair, ava
 - Preserve order identity across an interrupted placement; serialized retries must not create a second offer unintentionally.
 - Treat backup restoration and absent local expiry metadata explicitly rather than fabricating cancellation history.
 
-See [the 0.17 migration guide](../../migration/index.md) before reusing serialized requests, note artifacts, or PSWAP outputs across releases.
+See [the v0.16 to v0.17 migration guide](https://github.com/0xMiden/docs/blob/20c4bc8da7a9971d6a64f236af42df7f59a079ab/versioned_docs/version-0.17/builder/migration/index.md) before reusing serialized requests, note artifacts, or PSWAP outputs across releases.
 
 ## Implementation references
 

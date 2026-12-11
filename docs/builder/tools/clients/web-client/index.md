@@ -75,4 +75,4 @@ After `terminate()`, subsequent client operations throw `Error("Client terminate
 
 ## Migrating from `WebClient`
 
-The v0.13 flat `WebClient` class is deprecated. The current Web SDK uses `MidenClient` with resource-based namespaces (`client.accounts`, `client.transactions`, …). See the [Web SDK namespace migration guide](../../../migration/07-client-changes.md) for the original namespace migration.
+The v0.13 flat `WebClient` class is deprecated. The current Web SDK uses `MidenClient` with resource-based namespaces (`client.accounts`, `client.transactions`, …). See the [Web SDK namespace migration guide](https://docs.miden.xyz/0.14/builder/migration/client-changes/) for the original namespace migration.
