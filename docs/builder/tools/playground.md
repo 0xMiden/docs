@@ -42,7 +42,7 @@ The Playground is useful for guided tutorials and end-to-end experiments without
     Install the toolchain and build + deploy a counter contract in Rust.
   </Card>
   <Card title="MASM migration changes" href="../migration/masm-changes" eyebrow="Migration">
-    Explicit module declarations, new import syntax, debug procedures, and other MASM-level deltas.
+    Choose which helpers to expose outside a MASM package in v0.18.
   </Card>
   <Card title="Smart contracts reference" href="../smart-contracts" eyebrow="Reference">
     Accounts, notes, transactions, and the Rust SDK surface.
