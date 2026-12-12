@@ -31,7 +31,9 @@ let request = GetAccountRequest::new(id).with_fetch(fetch);
 let (block, proof) = rpc.get_account(request).await?;
 ```
 
-Use `GetAccountRequest::new(id)` alone for a minimal read. The storage header still comes back. Both policies default to `Skip`, so map entries and vault assets need an explicit request if you want them up front. If you convert gRPC responses yourself, pass the same fetch policy to `AccountDetails::into_domain` so it can check that the proofs cover what you asked for. On the wire, `GetAccount` error codes 6 and 7 now decode to `StorageSlotNotFound` and `StorageSlotNotMap`. Update exhaustive matches that previously handled them as `Unknown`. [Tagged RPC request types](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/crates/rust-client/src/rpc/domain/account.rs)
+For a minimal read, use `GetAccountRequest::new(id)` alone. Both policies default to `Skip`. A public account still includes the storage header. For a full account, call `rpc.get_account_details(id).await?`. This returns `None` for a private account.
+
+If you convert gRPC responses yourself, pass `&fetch` to `AccountDetails::into_domain` so it can check the returned proofs. Update exhaustive matches on `GetAccountError`. Code 6 now yields `StorageSlotNotFound` and code 7 yields `StorageSlotNotMap`. Check the slot name in the first case and request map entries only from a map slot in the second. [Tagged RPC request types](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/crates/rust-client/src/rpc/domain/account.rs)
 
 ## Declare what a public foreign account needs
 
@@ -47,7 +49,9 @@ let fetch = AccountFetch::new()
 let foreign = ForeignAccount::public(id, fetch)?;
 ```
 
-The accessor changes from `storage_slot_requirements()` to `fetch()`. A tracked public account can supply its inputs from the store at the sync height. The client fetches a missing witness and resolves skipped assets or storage keys on demand. For a known set of assets, see [vault proofs](./05-asset-vault-faucet.md). Rebuild saved transaction requests that contain a public foreign account declaration because its binary encoding changed. [Rust client v0.18.0 release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.0)
+**Watch the default.** A public foreign account used to fetch its vault up front. Passing `AccountFetch::new()` alone now skips it. The new `foreign.fetch()` accessor returns `Some(&AccountFetch)` for a public declaration and `None` for a private one. It replaces `storage_slot_requirements()`.
+
+A tracked public account can supply its inputs from the store at the sync height. The client fetches a missing witness and resolves skipped assets or storage keys on demand. For a known set of assets, see [vault proofs](./05-asset-vault-faucet.md). Rebuild saved transaction requests that contain a public foreign account declaration because its binary encoding changed. [Rust client v0.18.0 release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.0)
 
 ## Read Web SDK key commitments
 

@@ -19,16 +19,46 @@ Use the v0.18 patch releases for the components your app actually ships. These n
 
 The Rust client and protocol declare Rust 1.98.1 as their minimum. Building node v0.18.3 from source requires Rust 1.99.1. When pinning VM crates directly, take their patch versions from one tested Cargo lockfile. The protocol v0.18.0 lockfile uses 0.36.1 and the Rust client v0.18.2 lockfile uses 0.36.2. [Client lockfile](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/Cargo.lock) · [Protocol release](https://github.com/0xMiden/protocol/releases/tag/v0.18.0) · [Node v0.18.3 release](https://github.com/0xMiden/node/releases/tag/v0.18.3)
 
-## Install the historical tools
+## Pin the CLI
 
-Use midenup v1.3.0 or later. Pin the numbered channel so that a later change to the `testnet` alias does not change the tools used by your project.
+Use midenup v1.3.0 or later. The numbered channel keeps the same tools when the `testnet` alias moves to a newer release.
 
 ```sh
 midenup install 0.18.0
 miden +0.18.0 client --version
 ```
 
-The numbered channel includes the client, node and VM tools. The guest toolchain is a separate install. Point the application at a protocol v0.18 node and its matching note transport endpoint. If you use a remote prover, the numbered channel specifies remote prover v0.18.1. [Published toolchain manifest](https://0xmiden.github.io/midenup/v3/manifest.json) · [midenup usage](https://github.com/0xMiden/midenup/blob/v1.3.0/README.md)
+Expect `miden-client 0.18.2`. The channel also lists optional components. Install the node separately if you want to run it through midenup. If you use a remote prover, the channel specifies v0.18.1. See the [toolchain manifest](https://0xmiden.github.io/midenup/v3/manifest.json) and [midenup commands](https://github.com/0xMiden/midenup/blob/v1.3.0/README.md).
+
+## Run a local network
+
+For a **new test chain**, use Docker Compose 2.34.0 or later. Choose one of these setups. They use the same ports.
+
+**Chain only.** Install the optional node component and start it.
+
+```sh
+midenup install 0.18.0 --component node
+miden +0.18.0 node up
+```
+
+**Chain and private notes.** Start the published v0.18.3 network with the `note-transport` profile. The default network omits this service.
+
+```sh
+network=oci://ghcr.io/0xmiden/miden-local-network:v0.18.3
+docker compose -p miden-018 -f "$network" --profile note-transport up -d
+```
+
+Once the node is ready, run the following in an **empty directory**. Omit `--note-transport-endpoint` and its URL for a chain-only test. The CLI leaves private note transport disabled for `localhost` unless you supply the endpoint.
+
+```sh
+miden +0.18.0 client init --local --network localhost \
+  --note-transport-endpoint http://localhost:57292
+miden +0.18.0 client sync
+```
+
+Native clients use `http://localhost:57291` for RPC. Browser clients use `http://rpc.localhost` for RPC and `http://ntl.localhost` for note transport. Check [private note delivery](./04-note-changes.md) separately.
+
+Stop the first setup with `miden +0.18.0 node down`. For the second, run `docker compose -p miden-018 -f "$network" --profile note-transport down` in the same shell. See [local network development](https://github.com/0xMiden/node/blob/v0.18.3/docs/external/src/local-network-development.md).
 
 ## If you operate the local services
 

@@ -31,13 +31,33 @@ const root = script.root().toHex();
 
 The v0.18.2 Web SDK can deserialize the template's `counter-account.masp` as a library and load `increment-note.masp` as a note script. The same two files also executed together on a protocol v0.18 MockChain. Consuming the increment note and committing the next block changed the counter from 0 to 1. [Versioned frontend template packages](https://github.com/0xMiden/frontend-template/tree/28e24f20eea1c68edd3da5ffaee79ff59f4914f9/public/packages)
 
-To reproduce the transaction, use the project template's counter integration test with `miden-client` 0.18.2, `miden-standards` and `miden-testing` 0.18.0, and `miden-mast-package` 0.36.2. Replace the two source builds with reads from the template's `public/packages` directory. Keep the initial storage, input note and final counter assertion from the test. [Counter integration test](https://github.com/0xMiden/project-template/blob/e941949b1cb244f1557ace1c58dca0dc7a898da8/integration/tests/counter_test.rs)
+To reproduce the result, use the [project template](https://github.com/0xMiden/project-template/tree/e941949b1cb244f1557ace1c58dca0dc7a898da8) and [frontend template](https://github.com/0xMiden/frontend-template/tree/28e24f20eea1c68edd3da5ffaee79ff59f4914f9) at the linked revisions in sibling directories named `project-template` and `frontend-template`.
+
+In `project-template/integration/Cargo.toml`, update these five entries in `[dependencies]`. Keep the other dependencies.
+
+```toml
+miden-client = { version = "=0.18.2", features = ["tonic"] }
+miden-client-sqlite-store = "=0.18.2"
+miden-standards = { version = "=0.18.0", features = ["testing"] }
+miden-testing = "=0.18.0"
+miden-mast-package = { version = "=0.36.2", default-features = false }
+```
+
+In [`integration/tests/counter_test.rs`](https://github.com/0xMiden/project-template/blob/e941949b1cb244f1557ace1c58dca0dc7a898da8/integration/tests/counter_test.rs), remove `build_project_in_dir` from the imports. Replace the two calls under `// Build contracts` with these reads. Cargo runs the test from the `integration` directory.
 
 ```rust
 use miden_client::Deserializable;
 use miden_mast_package::Package;
 
-let dir = std::path::Path::new("path/to/frontend-template/public/packages");
+let dir = Path::new("../../frontend-template/public/packages");
 let contract_package = Package::read_from_bytes(&std::fs::read(dir.join("counter-account.masp"))?)?;
 let note_package = Package::read_from_bytes(&std::fs::read(dir.join("increment-note.masp"))?)?;
 ```
+
+Keep the initial storage, note construction and final assertion. Run the test from `project-template` with Rust 1.99.1 installed.
+
+```sh
+cargo +1.99.1 test -p integration --test counter_test
+```
+
+Expect `test counter_test ... ok`. This checks that these two compiled packages work together. To check a source rebuild, build with your chosen guest toolchain and rerun the test against the new files.

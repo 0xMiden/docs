@@ -24,6 +24,14 @@ Here a consumer can import `increment`. Code in the same package can also refer 
 
 ## Update tools that enumerate public APIs
 
-A v0.17 AST visitor may match only public and private visibility. Handle the new `Visibility::Internal` variant when generating documentation, collecting exports or checking external imports. The assembler also allows re-exporting a private item that is visible at the re-export site. Check the visibility of the exported alias when deciding what a downstream package can call.
+A v0.17 AST visitor may match only public and private visibility. Handle `Visibility::Internal` for `pub(package)`. If your tool generates a list of exports, replace the `is_public()` filter with `is_exported()`.
+
+| Declaration | Visibility | `is_public()` | `is_exported()` |
+| --- | --- | --- | --- |
+| `proc` | `Private` | `false` | `false` |
+| `pub(package) proc` | `Internal` | `true` | `false` |
+| `pub proc` | `Public` | `true` | `true` |
+
+[`is_public()`](https://github.com/0xMiden/miden-vm/blob/v0.36.1/crates/assembly-syntax/src/ast/visibility.rs) checks visibility outside the defining module. The assembler also allows re-exporting a private item that is visible at the re-export site. Check the visibility of the exported alias when deciding what a downstream package can call.
 
 Compile the package and inspect its export list. For the example above, `increment` is the only exported procedure. Debugger integrations that recover inlined call sites should also read the [VM and assembler changes](./09-vm-assembler.md). [VM v0.36.0 release](https://github.com/0xMiden/miden-vm/releases/tag/v0.36.0)

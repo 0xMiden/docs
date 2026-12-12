@@ -8,7 +8,20 @@ description: "Pass auth arguments as felts, move the executing account onto each
 
 ## Pass the auth preimage to the Web SDK
 
-V0.17 took a commitment in `withAuthArg(commitment)` and required the caller to add its preimage with `extendAdviceMap`. V0.18 replaces that pair with `withAuthArgs(felts)`. Pass the values your auth procedure expects. The builder computes their Poseidon2 commitment and writes the values into its advice map under that key.
+If you pass custom auth arguments, keep the original values. In v0.17 you computed their commitment yourself, then added the preimage to the advice map. Here `args` is a `FeltArray` and `commitment` is the corresponding `Word`.
+
+```ts title="v0.17"
+import { AdviceMap, TransactionRequestBuilder } from "@miden-sdk/miden-sdk";
+
+const advice = new AdviceMap();
+advice.insert(commitment, args);
+const request = new TransactionRequestBuilder()
+  .withAuthArg(commitment)
+  .extendAdviceMap(advice)
+  .build();
+```
+
+In v0.18, `withAuthArgs` computes the Poseidon2 commitment and stores the preimage under it. Keep any unrelated advice entries your script needs.
 
 ```ts title="v0.18"
 import { Felt, FeltArray, TransactionRequestBuilder } from "@miden-sdk/miden-sdk";
@@ -18,11 +31,13 @@ const args = new FeltArray([1n, 2n, 3n, 4n].map(value => new Felt(value)));
 const request = new TransactionRequestBuilder().withAuthArgs(args).build();
 ```
 
-The preimage must be a non-empty multiple of four felts. Passing the four felts of an already computed commitment hashes them a second time. For a standard account that uses the client's fee-conversion machinery, leave auth arguments to the client. `withAuthArgs` replaces any fee-conversion salt already set on the builder. [Web SDK auth change](https://github.com/0xMiden/web-sdk/pull/522)
+Pass a non-empty multiple of four felts. Passing the four felts of a commitment hashes them a second time.
+
+For standard accounts that need fee conversion, start with `await client.feeAwareTransactionRequestBuilder(account)`. Calling `withAuthArgs` clears the builder's fee-conversion salt and `withFeeConversionSalt` clears its auth arguments. For a multisig, supply `feeConversionSalt` to the client helper so it can prepare the proposal with the right arguments. [Web SDK auth change](https://github.com/0xMiden/web-sdk/pull/522)
 
 ## Give each batch item an executing account
 
-If every item belongs to the same account, repeat that account on each item. A later item can also execute on a second tracked local account and consume a note created earlier in the batch.
+The v0.17 call below executes both requests on Alice's account. Preserve that behavior by putting Alice on **both** items.
 
 ```ts title="v0.17"
 await client.transactions.submitBatch(alice, [first, second]);
@@ -31,14 +46,35 @@ await client.transactions.submitBatch(alice, [first, second]);
 ```ts title="v0.18"
 await client.transactions.submitBatch([
   { account: alice, request: first },
-  { account: bob, request: second },
+  { account: alice, request: second },
 ]);
 ```
 
-For `client.transactions.batch({ operations })`, move the top-level `account` into each operation. For example, one prebuilt operation is `{ kind: "custom", account: alice, request: first }`. The low-level WASM API takes `submitNewTransactionBatch(items)` with each item constructed as `new BatchItem(accountId, request)`. React exposes `useBatch().batch({ items })` for prebuilt requests. The returned `blockNumber` is the chain tip at submission. Sync to find the block that actually committed the transactions.
+For `client.transactions.batch`, move the top-level `account` into each operation. Use a second tracked account only when you intend to change who executes an operation. For example, Bob can consume a note Alice creates earlier in the batch.
+
+```ts title="v0.18 with two accounts"
+await client.transactions.batch({
+  operations: [
+    { kind: "custom", account: alice, request: first },
+    { kind: "custom", account: bob, request: second },
+  ],
+});
+```
+
+The low-level WASM call is `submitNewTransactionBatch(items)` with each item constructed as `new BatchItem(accountId, request)`. In React, use `useBatch().batch({ items })` for prebuilt requests.
+
+## Confirm the batch before acting on it
+
+The returned block number is the chain tip at submission. It does not identify the block that committed the transactions. In [Web SDK v0.18.2](https://github.com/0xMiden/web-sdk/blob/v0.18.2/crates/web-client/js/resources/transactions.js), pass `{ waitForConfirmation: true }` as the second argument to `submitBatch` to wait for the transactions. On [v0.18.0](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0), this option can time out. Sync and check each transaction's status with `client.transactions.list()`.
 
 **Batches prove locally**, including when a remote prover is configured for single transactions. A browser using a Web Worker can keep rendering, but other calls on the same client queue behind the batch. On a mock chain, call `proveBlock()` after a batch before the next submission. [Web SDK v0.18.0 batching changes](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0)
 
 ## Rebuild persisted requests when they contain public foreign accounts
 
-A v0.17 serialized `ForeignAccount::Public` encodes storage requirements. V0.18 encodes an `AccountFetch` with storage **and** vault policies. If you queue requests across app restarts, reconstruct these requests from their application inputs before resubmitting. For custom Rust error handling, remove matches on `TransactionRequestError::ForeignAccountDataMissing`, `MerkleError` and `StorageMapError`. Missing RPC details now surface as `RpcError::ExpectedDataMissing` and invalid responses as `RpcError::InvalidResponse`. [Account changes](./03-account-changes.md) · [Rust client v0.18.0 release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.0)
+A v0.17 serialized `ForeignAccount::Public` encodes storage requirements. The v0.18 client encodes an `AccountFetch` with storage **and** vault policies. If you queue requests across app restarts, reconstruct these requests from their application inputs before resubmitting.
+
+Update Rust matches on `TransactionRequestError`. The variants `ForeignAccountDataMissing`, `MerkleError` and `StorageMapError` were removed. Missing RPC details now surface as `RpcError::ExpectedDataMissing` and invalid responses as `RpcError::InvalidResponse`. [Account changes](./03-account-changes.md) · [Rust client v0.18.0 release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.0)
+
+## Retry a discarded transaction
+
+Starting in [Rust client v0.18.2](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.2), sync releases the inputs of a discarded local transaction. An authenticated note returns to `Committed` and an unauthenticated note to `Expected`. A note consumed on chain stays consumed. Check the synced state before rebuilding the transaction.
