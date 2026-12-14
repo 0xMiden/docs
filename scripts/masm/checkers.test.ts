@@ -41,18 +41,16 @@ function guideFixture(context: TestContext): string {
   return root;
 }
 
-function rewriteFirstGuide(root: string, transform: (page: string) => string, mirror = true): void {
-  const path = `${pageDirectory}/first-project.md`;
-  const changed = transform(readFileSync(resolve(root, "docs", path), "utf8"));
-  write(root, `docs/${path}`, changed);
-  if (mirror) write(root, `versioned_docs/version-0.17/${path}`, changed);
+function rewriteFirstGuide(root: string, transform: (page: string) => string): void {
+  const path = `docs/${pageDirectory}/first-project.md`;
+  write(root, path, transform(readFileSync(resolve(root, path), "utf8")));
 }
 
-test("all 13 source fences match executable files and their versioned mirrors", (context) => {
+test("all 13 current source fences match executable files", (context) => {
   assert.equal(checkGuideExamples(guideFixture(context)), 13);
 });
 
-test("removing a configuration fence from both mirrors is rejected", (context) => {
+test("removing a configuration fence is rejected", (context) => {
   const root = guideFixture(context);
   rewriteFirstGuide(root, (page) => page.replace(/```toml title="Cargo.toml"\n[\s\S]*?\n```/, ""));
   assert.throws(() => checkGuideExamples(root), /required source fence missing or duplicated/);
@@ -80,16 +78,30 @@ test("untitled source fences are rejected", (context) => {
   assert.throws(() => checkGuideExamples(root), /runnable source fence must name its file/);
 });
 
-test("guide source drift is rejected even when both mirrors agree", (context) => {
+test("guide source drift is rejected", (context) => {
   const root = guideFixture(context);
   write(root, "tests/masm/first-project/src/area.masm", "begin push.99 end\n");
   assert.throws(() => checkGuideExamples(root), /guide differs from executable source/);
 });
 
-test("current and v0.17 prose must also remain identical", (context) => {
+test("current prose can change independently of v0.17", (context) => {
   const root = guideFixture(context);
-  rewriteFirstGuide(root, (page) => `${page}\nChanged prose.\n`, false);
-  assert.throws(() => checkGuideExamples(root), /current and v0.17 guides differ/);
+  rewriteFirstGuide(root, (page) => `${page}\nChanged prose.\n`);
+  assert.equal(checkGuideExamples(root), 13);
+});
+
+test("a v0.17 manifest cannot replace the current one", (context) => {
+  const root = guideFixture(context);
+  const page = `${pageDirectory}/first-project.md`;
+  copyFileSync(resolve(root, "versioned_docs/version-0.17", page), resolve(root, "docs", page));
+  assert.throws(() => checkGuideExamples(root), /Cargo.toml: guide differs from executable source/);
+});
+
+test("changes to the v0.17 guide are rejected independently", (context) => {
+  const root = guideFixture(context);
+  const path = `versioned_docs/version-0.17/${pageDirectory}/first-project.md`;
+  write(root, path, readFileSync(resolve(root, path), "utf8") + "\nChanged prose.\n");
+  assert.throws(() => checkGuideExamples(root), /v0.17 guide changed/);
 });
 
 function versionMetadata(version: string, children: readonly unknown[] = guideIds.map((docId) => ({ docId }))) {

@@ -67,13 +67,14 @@ Each account that submits a transaction needs native fee tokens, including a fau
 
 Add the following shared helpers once, then use them with each program on this page. In the Rust project, add `pub mod funding;` to the existing `integration/src/lib.rs` file.
 
-Start a program and keep its terminal or browser tab running after it prints the account IDs. If the network requires account registration, enter a valid invitation code when prompted. For each funding prompt, request a **public** native-fee funding note for that displayed account from a trusted faucet on the same network, then paste only the funding note ID. Do not consume the note with the CLI or another client store: the running program must discover and consume it. Request enough native tokens to cover this bootstrap transaction and the account's later transactions in the example; the required amount depends on network fees.
+Keep the program running. At each prompt, [request a public funding note](../tools/clients/local-node-testing.md#fund-an-account) for the displayed account in another terminal. Paste the hex value of `note` without quotes. The helper derives its ID and waits for that note to commit. Let the program consume it.
 
 ```rust title="integration/src/funding.rs"
 use miden_client::{
     account::AccountId,
     auth::TransactionAuthenticator,
-    note::{Note, NoteId},
+    note::Note,
+    utils::Deserializable,
     store::TransactionFilter,
     transaction::{TransactionRequestBuilder, TransactionStatus},
     Client,
@@ -100,12 +101,12 @@ where
     }
 
     println!("Request a public native-fee funding note for {account_id}.");
-    print!("Paste its note ID here: ");
+    print!("Paste the serialized note here: ");
     io::stdout().flush()?;
 
-    let mut note_id = String::new();
-    io::stdin().read_line(&mut note_id)?;
-    let note_id = NoteId::try_from_hex(note_id.trim())?;
+    let mut encoded = String::new();
+    io::stdin().read_line(&mut encoded)?;
+    let note_id = Note::read_from_bytes(&hex::decode(encoded.trim())?)?.id();
 
     let deadline = Instant::now() + WAIT_TIMEOUT;
     let funding_note: Note = loop {
@@ -168,7 +169,7 @@ where
 import {
     type AccountId,
     MidenClient,
-    NoteId,
+    Note,
 } from "@miden-sdk/miden-sdk";
 
 const WAIT_TIMEOUT_MS = 300_000;
@@ -189,13 +190,13 @@ export async function fundAccount(
     console.log(
         `Request a public native-fee funding note for ${accountId.toString()}.`,
     );
-    const enteredId = window.prompt("Paste its note ID here:");
-    if (!enteredId?.trim()) {
-        throw new Error("A native funding note ID is required");
+    const hex = window.prompt("Paste the serialized note here:")?.trim();
+    if (!hex || !/^(?:[0-9a-f]{2})+$/i.test(hex)) {
+        throw new Error("Expected a hex-encoded note");
     }
 
-    const noteId = NoteId.fromHex(enteredId.trim());
-    const normalizedId = noteId.toString();
+    const bytes = Uint8Array.from(hex.match(/../g)!, byte => parseInt(byte, 16));
+    const normalizedId = Note.deserialize(bytes).id().toString();
     const deadline = Date.now() + WAIT_TIMEOUT_MS;
 
     while (Date.now() < deadline) {
@@ -273,7 +274,7 @@ use integration::funding::fund_account;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialize RPC connection
-    let endpoint = Endpoint::testnet();
+    let endpoint = Endpoint::localhost();
     let timeout_ms = 10_000;
 
     // Initialize keystore
@@ -283,7 +284,7 @@ async fn main() -> anyhow::Result<()> {
 
     let store_path = std::path::PathBuf::from("./store.sqlite3");
 
-    // Initialize client to connect with the Miden Testnet.
+    // Connect to the local node.
     // NOTE: The client is our entry point to the Miden network.
     // All interactions with the network go through the client.
     let mut client = ClientBuilder::new()
@@ -399,8 +400,8 @@ import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
 import { fundAccount } from "./funding";
 
 export async function demo() {
-    // Initialize client to connect with the Miden Testnet.
-    const client = await MidenClient.createTestnet();
+    // Connect to the local node.
+    const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
     // Creating Alice's account
     const alice = await client.accounts.create({
@@ -410,7 +411,7 @@ export async function demo() {
 
     // Creating a faucet account
     const decimals = 8;
-    const maxSupply = 10_000_000n * 10n ** BigInt(decimals);
+    const maxSupply = 1_000_000n;
     const faucet = await client.accounts.create({
         type: FaucetType.FungibleFaucet,
         symbol: "TEST",
@@ -441,10 +442,10 @@ export async function demo() {
 <summary>Expected output</summary>
 
 ```text
-Alice's account ID: 0x5b2840a923dedc102ea67e0c1eba3c
-Faucet account ID: 0x29dd1dc628d2842032e751ed1b5da7
+Alice's account ID: 0xb4867783723007d16a6d06ebebb182
+Faucet account ID: 0x4e00777c5d10a3911e7e27bbc8700f
 Minting 1000 tokens to Alice...
-Mint transaction submitted successfully, ID: 0x7a2dbde87ea2f4d41b396d6d3f6bdb9a8d7e2a51555fa57064a1657ad70fca06
+Mint transaction submitted successfully, ID: 0xbc2bf6103e397d0744c4981ac502aee94e6ea4947faa2a394983922011b43456
 ```
 
 </details>
@@ -497,7 +498,7 @@ use integration::funding::fund_account;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialize RPC connection
-    let endpoint = Endpoint::testnet();
+    let endpoint = Endpoint::localhost();
     let timeout_ms = 10_000;
 
     // Initialize keystore
@@ -507,7 +508,7 @@ async fn main() -> anyhow::Result<()> {
 
     let store_path = std::path::PathBuf::from("./store.sqlite3");
 
-    // Initialize client to connect with the Miden Testnet.
+    // Connect to the local node.
     // NOTE: The client is our entry point to the Miden network.
     // All interactions with the network go through the client.
     let mut client = ClientBuilder::new()
@@ -678,8 +679,8 @@ import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
 import { fundAccount } from "./funding";
 
 export async function demo() {
-    // Initialize client to connect with the Miden Testnet.
-    const client = await MidenClient.createTestnet();
+    // Connect to the local node.
+    const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
     // Creating Alice's account
     const alice = await client.accounts.create({
@@ -689,7 +690,7 @@ export async function demo() {
 
     // Creating a faucet account
     const decimals = 8;
-    const maxSupply = 10_000_000n * 10n ** BigInt(decimals);
+    const maxSupply = 1_000_000n;
     const faucet = await client.accounts.create({
         type: FaucetType.FungibleFaucet,
         symbol: "TEST",
@@ -745,12 +746,12 @@ export async function demo() {
 <summary>Expected output</summary>
 
 ```text
-Alice's account ID: 0x5b2840a923dedc102ea67e0c1eba3c
-Faucet account ID: 0x29dd1dc628d2842032e751ed1b5da7
+Alice's account ID: 0x246d6aba0104e251665ac911deaf77
+Faucet account ID: 0x1b67e20c2985c1910c6e32f5a97fea
 Minting 1000 tokens to Alice...
-Mint transaction submitted successfully, ID: 0x7a2dbde87ea2f4d41b396d6d3f6bdb9a8d7e2a51555fa57064a1657ad70fca06
+Mint transaction submitted successfully, ID: 0x4a2186e1ad6fda12aa1b9af646aad2dc302eb923beb7606abb7e262e69262456
 Waiting for note to be consumable...
-Consume transaction submitted successfully, ID: 0xa75872c498ee71cd6725aef9411d2559094cec1e1e89670dbf99c60bb8843481
+Consume transaction submitted successfully, ID: 0xf14b2196f1641b154ccf255d1635100955275dc10d2c8e6032444f546af52c8e
 Alice's TEST token balance: 1000
 ```
 
@@ -804,7 +805,7 @@ use integration::funding::fund_account;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialize RPC connection
-    let endpoint = Endpoint::testnet();
+    let endpoint = Endpoint::localhost();
     let timeout_ms = 10_000;
 
     // Initialize keystore
@@ -814,7 +815,7 @@ async fn main() -> anyhow::Result<()> {
 
     let store_path = std::path::PathBuf::from("./store.sqlite3");
 
-    // Initialize client to connect with the Miden Testnet.
+    // Connect to the local node.
     // NOTE: The client is our entry point to the Miden network.
     // All interactions with the network go through the client.
     let mut client = ClientBuilder::new()
@@ -1037,8 +1038,8 @@ import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
 import { fundAccount } from "./funding";
 
 export async function demo() {
-    // Initialize client to connect with the Miden Testnet.
-    const client = await MidenClient.createTestnet();
+    // Connect to the local node.
+    const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
     // Create Alice's account and a faucet.
     const alice = await client.accounts.create({
@@ -1047,7 +1048,7 @@ export async function demo() {
     console.log("Alice's account ID:", alice.id().toString());
 
     const decimals = 8;
-    const maxSupply = 10_000_000n * 10n ** BigInt(decimals);
+    const maxSupply = 1_000_000n;
     const faucet = await client.accounts.create({
         type: FaucetType.FungibleFaucet,
         symbol: "TEST",
@@ -1120,16 +1121,16 @@ export async function demo() {
 <summary>Expected output</summary>
 
 ```text
-Alice's account ID: 0xd6b8bb0ed10b1610282c513501778a
-Faucet account ID: 0xe48c43d6ad6496201bcfa585a5a4b6
+Alice's account ID: 0x622387c65a8201911e469bafdef3eb
+Faucet account ID: 0xa7d067919f3c4a914a9565fde40647
 Minting 1000 tokens to Alice...
-Mint transaction submitted successfully, ID: 0x948a0eef754068b3126dd3261b6b54214fa5608fb13c5e5953faf59bad79c75f
+Mint transaction submitted successfully, ID: 0xf11094a264fd28434681ab622c1b2a0e021111d1774837b58f4583cee57791e1
 Waiting for note to be consumable...
-Consume transaction submitted successfully, ID: 0xc69ab84b784120abe858bb536aebda90bd2067695f11d5da93ab0b704f39ad78
+Consume transaction submitted successfully, ID: 0x611c9a853260840d3233954093f88d909a69cb1e8193d109bac945c966c2edc2
 Alice's TEST token balance: 1000
-Bob's account ID: 0x103f8a1ad4b983104aec0412ab0b0d
+Bob's account ID: 0x25c4d7bd38464d91402f8eb99f5fa1
 Sending 100 tokens to Bob...
-Send transaction submitted successfully, ID: 0x51ac27474ade3a54adadd50db6c2b9a2ede254c5f9137f93d7a970f0bc7d66d5
+Send transaction submitted successfully, ID: 0x025e3e4e0775440fbcfea5b892ca206d3f8e4079ba5f623763ae5b38a0322e19
 ```
 
 </details>

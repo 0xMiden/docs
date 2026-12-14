@@ -8,10 +8,10 @@ In this section, you'll set up a new Miden project and understand the structure 
 
 ## Setting Up Your Project
 
-Create a new Miden project using the CLI:
+Use the [Rust project setup](../setup/installation.md#rust-project), naming the project `counter-project`. Apply the same `integration/Cargo.toml` changes after creating it.
 
 ```bash title=">_ Terminal"
-miden new counter-project
+miden +0.17.0 new counter-project
 cd counter-project
 ```
 
@@ -33,6 +33,7 @@ counter-project/
 │   │   └── helpers.rs           # Temporary helper file
 │   └── tests/                   # Test files
 ├── Cargo.toml                   # Workspace root
+├── miden-toolchain.toml         # Contract compiler toolchain
 └── rust-toolchain.toml          # Rust toolchain specification
 ```
 
@@ -95,6 +96,8 @@ WIT consumed by the note's `#[account(...)]` wrapper. Plain `cargo check`,
 cross-component dependencies in the published SDK.
 
 ## Building Your Contracts
+
+The published `miden-base-macros` 0.15.0 can fail to compile with `unresolved import syn::visit_mut`. This blocks building both contracts from source.
 
 You can build individual contracts by navigating to their directory and running the Miden build command:
 

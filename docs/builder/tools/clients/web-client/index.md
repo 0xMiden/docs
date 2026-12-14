@@ -44,7 +44,7 @@ In browsers, each `MidenClient` created with the default `useWorker: true` setti
 ```typescript
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 // ... use the client ...
 
@@ -56,7 +56,7 @@ In environments that support the TC39 [explicit resource management](https://git
 
 ```typescript
 {
-  using client = await MidenClient.createTestnet();
+  using client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
   // ... client.terminate() is called automatically when the block exits
 }
 ```

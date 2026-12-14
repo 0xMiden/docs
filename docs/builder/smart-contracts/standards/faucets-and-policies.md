@@ -110,7 +110,7 @@ Use `BlocklistManager` alongside a basic blocklist when its entries must be upda
 
 `TokenPolicyManager` owns the active policy roots and validates policy changes. Authority for changing policies comes from the account's access-control setup, such as owner-controlled or role-based authority. Faucet factories reject `owner_only()` mint or burn policies unless `Ownable2Step` is installed.
 
-In `miden-standards` 0.17.1, `TokenPolicyManagerV2::new(policies)` wraps an existing
+`TokenPolicyManagerV2::new(policies)` wraps an existing
 `TokenPolicyManager` configuration. Its send and receive callbacks still apply
 the active transfer policies, but do not check the faucet's pause flag. The pause
 flag only stops minting and burning. This lets a paused native-fee faucet's tokens

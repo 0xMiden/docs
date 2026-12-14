@@ -12,7 +12,7 @@ The MASM file runs inside Miden VM. The Rust program is a **host** that supplies
 
 ## Prerequisites
 
-Install Rust through `rustup`, with Cargo available in your shell. This project uses Rust **1.98.1** and pins `miden-assembly` and `miden-processor` to **0.35.0**, the VM dependency line used by Miden protocol v0.17. The protocol and VM crates have separate version numbers.
+Install Rust through `rustup`, with Cargo available in your shell. This project uses Rust **1.98.1** and pins `miden-assembly` and `miden-processor` to **0.36.2**. The protocol and VM crates have separate version numbers.
 
 ```bash
 rustup toolchain install 1.98.1 --profile minimal
@@ -33,8 +33,8 @@ rust-version = "1.98.1"
 publish = false
 
 [dependencies]
-miden-assembly = "=0.35.0"
-miden-processor = "=0.35.0"
+miden-assembly = "=0.36.2"
+miden-processor = "=0.36.2"
 
 [workspace]
 ```

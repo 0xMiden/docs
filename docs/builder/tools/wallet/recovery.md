@@ -47,7 +47,7 @@ The underlying Guardian SDK documents the loss of recovery sources that can acco
 
 Validate the encrypted file and supported account records before importing them. A decryptable envelope can still contain unsupported or malformed data. Bread explicitly distinguishes newer unsupported backup formats and failures to restore particular imported accounts.
 
-For the 0.16-to-0.17 upgrade, account/note exports and old serialized artifacts do not carry over. The default browser keystore shares the database that the 0.17 client resets. Back up supported signing material and handle private notes on the compatible old release before upgrading; an old file or phrase alone is not a promise of complete restoration.
+For an existing SDK store, follow the [store migration guide](../../migration/07-client-changes.md) before opening it with a new client. Keep a backup of the signing material and private notes.
 
 Protocol upgrades can also invalidate client stores or serialized artifacts. See [Migration](../../migration/index.md) before restoring a file into a different release. Do not assume that changing the network endpoints makes an old private database compatible.
 

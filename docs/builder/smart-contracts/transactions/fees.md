@@ -32,7 +32,7 @@ A standard P2ID funding note calls `BasicWallet::receive_asset`. A custom accoun
 
 ### Native payment with the Rust client
 
-This fragment uses the `miden-client` 0.17.2 API. It assumes an initialized `client`, a locally tracked single-signature `account_id` with its signer available, and a committed `funding_note` of type `Note` containing sufficient native fee funds. The account must be able to receive the note's assets.
+This fragment assumes an initialized `client`, a locally tracked single-signature `account_id` with its signer available, and a committed `funding_note` of type `Note` containing sufficient native fee funds. The account must be able to receive the note's assets.
 
 ```rust
 use miden_client::transaction::TransactionRequestBuilder;
@@ -73,7 +73,7 @@ Authentication runs before the transaction has finished. Standard authentication
 
 ## Inspecting a transaction's fee
 
-With Web SDK 0.17.1, the manual transaction lifecycle exposes the fee note after local execution and before proving or submission. This fragment assumes an initialized `client`, a tracked `account` with sufficient native funding and an available signer, and a prepared `request`:
+The Web SDK's manual transaction lifecycle exposes the fee note after local execution and before proving or submission. This fragment assumes an initialized `client`, a tracked `account` with sufficient native funding and an available signer, and a prepared `request`:
 
 ```typescript
 const execution = await client.transactions.executeRequest(account, request);
@@ -128,7 +128,7 @@ For signature-based authentication, the signer commits to the native faucet ID, 
 
 Standard `AuthMultisig`, `AuthGuardedMultisig`, and `AuthMultisigSmart` pay the computed native fee at `1/1`.
 
-For a manually built Rust multisig request, construct `MultisigAuthArgs::new(bound_block, salt)` with a fresh random salt. On fee-charging chains, add native `FeeConversionInfo` with `.with_conversion_info(...)` before computing the commitment. Pass the commitment through `.auth_arg(...)`, insert its three-word preimage with `.extend_advice_map(...)`, and declare `.block_numbers([bound_block])`. The preimage contains the bound block and optional approval expiration, the salt, and the conversion info.
+For a manually built Rust multisig request, construct `MultisigAuthArgs::new(bound_block, salt)` with a fresh random salt. On fee-charging chains, add native `FeeConversionInfo` with `.with_conversion_info(...)` before calling `.auth_args(&args)` on the request builder. This sets the commitment and inserts the three-word preimage in the advice map. Declare `.block_numbers([bound_block])` as well. The preimage contains the bound block and optional approval expiration, the salt, and the conversion info.
 
 In the Web SDK, use `await client.feeAwareTransactionRequestBuilder(account)`. When a cosigner rebuilds a proposal, supply the same `boundBlockNum` and `feeConversionSalt` options, and the same approval expiration if configured. The old `fee_conversion_salt` / `withFeeConversionSalt` path alone cannot build multisig auth args.
 
@@ -159,7 +159,7 @@ The account needs a compatible receiving interface and enough incoming funds to 
 <details>
 <summary>A manual multisig request has missing or invalid auth arguments</summary>
 
-Supply the `MultisigAuthArgs` commitment and preimage, even on a zero-fee chain, or use the Web SDK's `feeAwareTransactionRequestBuilder`.
+Pass `MultisigAuthArgs` to `.auth_args(&args)`, even on a zero-fee chain, or use the Web SDK's `feeAwareTransactionRequestBuilder`.
 
 </details>
 
@@ -201,7 +201,7 @@ Setting an application fee to zero does not fund the network account's protocol 
 
 ## Related
 
-- [Protocol fee implementation](https://github.com/0xMiden/protocol/blob/v0.17.0/crates/miden-protocol/asm/kernels/transaction-core/src/tx.masm): kernel-level fee calculation
+- [Protocol fee implementation](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-protocol/asm/kernels/transaction-core/src/tx.masm): kernel-level fee calculation
 - [Authentication](../accounts/authentication.md): fee payment in standard and custom auth procedures
 - [Network Accounts](../accounts/network-accounts.md): application fee policies and sponsorship
 - [What are Transactions?](./introduction.md): execution, proving, submission, and failure behavior

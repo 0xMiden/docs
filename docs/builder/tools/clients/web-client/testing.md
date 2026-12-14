@@ -22,6 +22,7 @@ const client = await MidenClient.createMock();
 | Option | Type | Description |
 | --- | --- | --- |
 | `seed` | `string \| Uint8Array` | RNG seed. Strings are hashed to 32 bytes via SHA-256. |
+| `storeName` | `string` | Browser database name for isolating mock clients. |
 | `serializedMockChain` | `Uint8Array` | Restore a previously serialized chain state. |
 | `serializedNoteTransport` | `Uint8Array` | Restore a previously serialized note-transport state. |
 

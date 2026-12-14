@@ -20,7 +20,7 @@ Each call spins up a fresh `CodeBuilder`, so libraries linked in one call never 
 ```typescript
 import { MidenClient, StorageSlot } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 const contractCode = `
   use miden::protocol::active_account
@@ -195,7 +195,7 @@ import {
   StorageSlot,
 } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 await client.sync();
 
 // 1. Compile the contract component

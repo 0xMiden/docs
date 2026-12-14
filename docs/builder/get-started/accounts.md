@@ -97,11 +97,10 @@ To run the code examples in this guide, you'll need to set up a development envi
 
 ### Rust Environment
 
-If you already created `my-test-project` during [installation](./setup/installation#rust-project), you can reuse it. Otherwise, create a new project:
+Use the [Rust project](./setup/installation#rust-project) from installation. From its root, run:
 
 ```bash title=">_ Terminal"
-miden new my-project
-cd my-project/integration/
+cd integration
 ```
 
 For each code example, create a new binary file:
@@ -118,13 +117,7 @@ cargo run --bin demo --release
 
 ### TypeScript Environment
 
-If you already created `miden-app` during [installation](./setup/installation#typescript-project), you can reuse it. Otherwise, scaffold a new Vite vanilla-ts project:
-
-```bash title=">_ Terminal"
-npm create vite@latest miden-app -- --template vanilla-ts
-cd miden-app
-npm install @miden-sdk/miden-sdk@0.17.1
-```
+Use the [TypeScript project](./setup/installation#typescript-project) from installation, including its Vite configuration.
 
 For each code example, save the TypeScript snippet as `src/demo.ts` (overwriting the previous one as you progress):
 
@@ -174,7 +167,7 @@ use std::sync::Arc;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialize RPC connection
-    let endpoint = Endpoint::testnet();
+    let endpoint = Endpoint::localhost();
     let timeout_ms = 10_000;
 
     // Initialize keystore
@@ -184,7 +177,7 @@ async fn main() -> anyhow::Result<()> {
 
     let store_path = std::path::PathBuf::from("./store.sqlite3");
 
-    // Initialize client to connect with the Miden Testnet.
+    // Connect to the local node.
     // NOTE: The client is our entry point to the Miden network.
     // All interactions with the network go through the client.
     let mut client = ClientBuilder::new()
@@ -226,10 +219,10 @@ async fn main() -> anyhow::Result<()> {
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
 export async function demo() {
-    // Initialize client to connect with the Miden Testnet.
+    // Connect to the local node.
     // NOTE: The client is our entry point to the Miden network.
     // All interactions with the network go through the client.
-    const client = await MidenClient.createTestnet();
+    const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
     // Create a new wallet account.
     const wallet = await client.accounts.create({
@@ -248,7 +241,7 @@ export async function demo() {
 <summary>Expected output</summary>
 
 ```text
-Account ID: 0x94733054a40d1610178320cc0c8060
+Account ID: 0xf2ce41bc6a19d3914ebb158e4bf5e2
 No Assets in Vault: true
 ```
 
@@ -280,7 +273,7 @@ use std::sync::Arc;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialize RPC connection
-    let endpoint = Endpoint::testnet();
+    let endpoint = Endpoint::localhost();
     let timeout_ms = 10_000;
 
     // Initialize keystore
@@ -290,7 +283,7 @@ async fn main() -> anyhow::Result<()> {
 
     let store_path = std::path::PathBuf::from("./store.sqlite3");
 
-    // Initialize client to connect with the Miden Testnet.
+    // Connect to the local node.
     // NOTE: The client is our entry point to the Miden network.
     // All interactions with the network go through the client.
     let mut client = ClientBuilder::new()
@@ -352,12 +345,12 @@ async fn main() -> anyhow::Result<()> {
 import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
 
 export async function demo() {
-    // Initialize client to connect with the Miden Testnet.
-    const client = await MidenClient.createTestnet();
+    // Connect to the local node.
+    const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
     // Faucet parameters
     const decimals = 8;
-    const maxSupply = 10_000_000n * 10n ** BigInt(decimals);
+    const maxSupply = 1_000_000n;
 
     // Create a fungible token faucet.
     const faucet = await client.accounts.create({
@@ -376,7 +369,7 @@ export async function demo() {
 <summary>Expected output</summary>
 
 ```text
-Faucet account ID: 0xde0ba31282f7522046d3d4af40722b
+Faucet account ID: 0xa5ce2f20851900d13be748d5f53b42
 ```
 
 </details>

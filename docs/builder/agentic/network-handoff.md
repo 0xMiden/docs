@@ -25,7 +25,7 @@ Check client/node/prover compatibility before submission. The local counter's fe
 
 ## Run the testnet counter
 
-Inspect `project-template/integration/src/bin/increment_count.rs` and its configuration first. When you are ready to create testnet accounts, local keys/store, and submit test transactions, run from the workspace root:
+The pinned template cannot sync with [public Testnet](../tools/network.md#network-availability). Upgrade its clients before running `project-template/integration/src/bin/increment_count.rs` there. When you are ready to create testnet accounts, local keys/store, and submit test transactions, run from the workspace root:
 
 ```bash
 MIDEN_ALLOW_TESTNET=1 bash scripts/journey.sh testnet

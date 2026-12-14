@@ -12,7 +12,7 @@ The procedures are MASM contracts. Rust assembles them and constructs a test acc
 
 ## Prerequisites
 
-Complete [Your first MASM project](./first-project.md), or have Rust **1.98.1** installed through `rustup`. This guide pins the published protocol, standards and testing crates to **0.17.1**; they use VM **0.35.0**. It runs entirely offline after dependencies are downloaded, with no node or funded account required.
+Complete [Your first MASM project](./first-project.md), or have Rust **1.98.1** installed through `rustup`. This guide pins the published protocol, standards and testing crates to **0.18.0**. They use VM **0.36.x**. It runs entirely offline after dependencies are downloaded, with no node or funded account required.
 
 ```bash
 mkdir -p masm-account-components/{src,masm}
@@ -33,9 +33,9 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-miden-protocol = { version = "=0.17.1", features = ["std"] }
-miden-standards = { version = "=0.17.1", features = ["std"] }
-miden-testing = { version = "=0.17.1", features = ["std"] }
+miden-protocol = { version = "=0.18.0", features = ["std"] }
+miden-standards = { version = "=0.18.0", features = ["std"] }
+miden-testing = { version = "=0.18.0", features = ["std"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 

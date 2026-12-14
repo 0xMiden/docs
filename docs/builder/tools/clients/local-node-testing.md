@@ -15,7 +15,7 @@ Use a local node when a test needs real node state: public accounts, block commi
 | Browser or app testing against a local network | The node repo Docker Compose stack |
 | Rust client integration tests | `TEST_MIDEN_NETWORK=localhost` against a running local node |
 | Private note delivery | The node Compose stack with the `note-transport` profile enabled |
-| Packaged local network | [Midenup 1.2.1 node commands](../midenup.md#run-a-local-node), with Docker Compose v2.34.0 or newer |
+| Packaged local network | [Midenup node commands](../midenup.md#run-a-local-node), with Docker Compose v2.34.0 or newer |
 
 Docker Compose is the supported default path for running the current local node stack. The rust-sdk repo also has a `make start-node` helper for its own integration tests, but that helper runs the test node directly with Cargo and is not the operator-facing Docker workflow.
 
@@ -29,10 +29,10 @@ On Linux, make sure your user can run Docker commands without `sudo`, or prefix 
 
 ## Start a local node
 
-Clone the compatible node release into a directory named `miden-node`. The account export command below assumes this Compose project name, which gives the genesis volume the name `miden-node_node-data`.
+If you started the network with [midenup](../midenup.md#run-a-local-node), skip this source build. To build it yourself, clone the compatible node release into a directory named `miden-node`. The account export command below assumes this Compose project name, which gives the genesis volume the name `miden-node_node-data`.
 
 ```bash
-git clone --branch v0.17.1 --depth 1 https://github.com/0xMiden/node.git miden-node
+git clone --branch v0.18.3 --depth 1 https://github.com/0xMiden/node.git miden-node
 cd miden-node
 
 make local-network-build
@@ -72,9 +72,21 @@ make local-network-up
 
 For the full node operator workflow, see the [local network development guide](../../../reference/node/local-network-development).
 
+## Fund an account
+
+Request a public USDCx note from the local funding service. Replace `<ACCOUNT_ID>` with the recipient's hex ID, including `0x`.
+
+```bash
+curl -fsS http://localhost:50401/request-funds \
+  -H 'Content-Type: application/json' \
+  -d '{"account_id":"<ACCOUNT_ID>","amount":1000000}'
+```
+
+The `note` field contains the serialized note in hex. The service queues the transaction before the note is onchain. Sync after it commits to discover the note.
+
 ## Export the genesis account
 
-The local genesis process writes account files into the Compose volume. Copy the prefunded distributor account into the repo root to inspect an existing local account in a client:
+For the source build above, the local genesis process writes account files into the Compose volume. Copy the prefunded distributor account into the repo root to inspect an existing local account in a client:
 
 ```bash
 docker run --rm \
@@ -87,23 +99,23 @@ docker run --rm \
 Then configure the CLI for localhost and import the account:
 
 ```bash
-miden-client init --local --network localhost
-miden-client import distributor.genesis.mac
-miden-client sync
-miden-client account --list
+miden client init --local --network localhost
+miden client import distributor.genesis.mac
+miden client sync
+miden client account
 ```
 
 If you created a custom genesis config with more wallets or faucets, import each generated `.mac` file that your test needs.
 
 ## Web SDK configuration
 
-`rpcUrl: "localhost"` resolves to `http://localhost:57291`. Pass `proverUrl: "local"` to prove inside the browser or Node process, and set a dedicated `storeName` so localhost state does not mix with testnet state in IndexedDB.
+Use `http://rpc.localhost` for browser gRPC-Web. The `"localhost"` shorthand resolves to the native endpoint `http://localhost:57291`. Pass `proverUrl: "local"` to prove inside the browser or Node process, and set a dedicated `storeName` so localhost state does not mix with testnet state in IndexedDB.
 
 ```typescript
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
 const client = await MidenClient.create({
-  rpcUrl: "localhost",
+  rpcUrl: "http://rpc.localhost",
   proverUrl: "local",
   autoSync: false,
   storeName: "miden-local-dev",
@@ -118,11 +130,11 @@ For private note delivery, enable the optional Note Transport service included i
 docker compose --profile note-transport up -d
 ```
 
-Then pass its browser-facing gRPC-Web URL. The Web SDK has `testnet` and `devnet` shorthands for note transport, but no `localhost` shorthand.
+Then pass its browser-facing gRPC-Web URL. For a native client, pass `--note-transport-endpoint http://localhost:57292` to `miden client init`.
 
 ```typescript
 const client = await MidenClient.create({
-  rpcUrl: "localhost",
+  rpcUrl: "http://rpc.localhost",
   proverUrl: "local",
   noteTransportUrl: "http://ntl.localhost",
   autoSync: false,
@@ -142,7 +154,7 @@ export function LocalMidenApp({ children }: { children: ReactNode }) {
   return (
     <MidenProvider
       config={{
-        rpcUrl: "localhost",
+        rpcUrl: "http://rpc.localhost",
         prover: "local",
         noteTransportUrl: "http://ntl.localhost",
         autoSyncInterval: 15_000,
@@ -161,7 +173,7 @@ If the frontend itself runs inside Docker, `localhost` is the frontend container
 The miden-client integration test binary uses the same local network preset:
 
 ```bash
-git clone --branch v0.17.2 --depth 1 https://github.com/0xMiden/rust-sdk.git miden-rust-sdk
+git clone --branch v0.18.2 --depth 1 https://github.com/0xMiden/rust-sdk.git miden-rust-sdk
 cd miden-rust-sdk
 
 TEST_MIDEN_NETWORK=localhost \
@@ -174,9 +186,9 @@ For broader local runs, use the same `TEST_MIDEN_NETWORK=localhost` environment 
 
 ## Browser and proxy notes
 
-- The node RPC server enables gRPC-web and CORS, so browser clients can call `http://localhost:57291` directly.
+- The Compose router serves gRPC-Web on port 80 at `http://rpc.localhost`.
 - Do not proxy RPC as JSON. If your dev server or reverse proxy sits between the app and node, preserve gRPC-web requests and response headers.
-- When switching between testnet, devnet, and localhost, use a different `storeName` or clear the browser IndexedDB database used by the SDK.
+- When switching between testnet, devnet, and localhost, use a different `storeName` for each chain.
 
 ## Debug local failures
 
@@ -189,14 +201,14 @@ make local-network-logs
 Then sync the client and inspect local transaction state:
 
 ```bash
-miden-client sync
-miden-client tx --list
+miden client sync
+miden client tx
 ```
 
 For network notes, query the node for the note processing status:
 
 ```bash
-miden-client network-note-status <NOTE_ID>
+miden client network-note-status <NOTE_ID>
 ```
 
 The status output includes the processing state, attempt count, latest error, and last attempt block when the node has those details.

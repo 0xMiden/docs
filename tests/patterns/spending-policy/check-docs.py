@@ -1,4 +1,5 @@
 """Verify the guide's new code excerpts against the executed fixture."""
+from hashlib import sha256
 from pathlib import Path
 import re
 
@@ -6,7 +7,9 @@ example = Path(__file__).resolve().parent
 repo = example.parents[2]
 current = repo / "docs/builder/smart-contracts/patterns.md"
 pinned = repo / "versioned_docs/version-0.17/builder/smart-contracts/patterns.md"
-assert current.read_bytes() == pinned.read_bytes(), "Patterns mirrors differ"
+# The v0.17 guide was verified against its own fixture at cf0711d.
+v017_sha256 = "c1fbbc26a91d082c508e22160855d6ba8c97416d5b14f13065f7a09d3b763549"
+assert sha256(pinned.read_bytes()).hexdigest() == v017_sha256, "v0.17 Patterns guide changed"
 section = current.read_text().split("## Spending policy {#spending-policy}\n", 1)[1]
 section = section.split("## Security\n", 1)[0]
 blocks = re.findall(r"```(?:masm|rust)\n(.*?)\n```", section, re.S)
@@ -20,4 +23,4 @@ for relative in ["index.md", "rust/index.md", "overview.md"]:
     pinned_text = (repo / "versioned_docs/version-0.17/builder/smart-contracts" / relative).read_text()
     assert "fixed spending allowances" in current_text
     assert "fixed spending allowances" in pinned_text
-print("PASS: both code excerpts match tested files; current/v0.17 mirrors match")
+print("PASS: both current excerpts match tested files and the v0.17 guide is unchanged")

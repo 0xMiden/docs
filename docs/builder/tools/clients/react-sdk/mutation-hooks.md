@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # Mutation hooks
 
-Transaction-producing hooks handle execution, proving, and submission. In React SDK 0.17.0, locking is not uniform across hooks: `useMultiSend` and `useImportAccount` do not use the provider's shared concurrency lock. Await these operations before starting other client operations.
+Transaction-producing hooks handle execution, proving, and submission. `useMultiSend` and `useImportAccount` do not use the provider's shared concurrency lock. Await these operations before starting other client operations.
 
 These examples assume the provider configuration from [Setup](./setup.md).
 For automatic delivery of private notes, configure its `noteTransportUrl` setting.
@@ -47,23 +47,15 @@ A successful result or `stage: "complete"` does not generally mean the transacti
 
 Creates a new wallet account. Returns the `Account` object.
 
-With the 0.17.0 packages, pass the low-level authentication enum explicitly.
-The React hooks' default refers to an enum member missing from the high-level
-SDK export, causing `invalid enum value passed`. Obtain the numeric enum from
-`getWasmOrThrow()` as shown below for wallets, faucets, and seed imports.
-
 ```tsx
 import { useCreateWallet } from "@miden-sdk/react";
-import { getWasmOrThrow } from "@miden-sdk/miden-sdk/lazy";
 
 function NewWalletButton() {
   const { createWallet, wallet, isCreating, error } = useCreateWallet();
 
   const handleCreate = async () => {
-    const { AuthScheme } = await getWasmOrThrow();
     const account = await createWallet({
       storageMode: "private",                    // "private" | "public" (default private)
-      authScheme: AuthScheme.AuthRpoFalcon512,
     });
     console.log("Created:", account.bech32id());
   };
@@ -79,7 +71,7 @@ function NewWalletButton() {
 | Field | Default | Description |
 | --- | --- | --- |
 | `storageMode` | `"private"` | `"private"` / `"public"` |
-| `authScheme` | Pass explicitly in 0.17.0 | Numeric WASM signing scheme |
+| `authScheme` | `AuthScheme.Falcon` | Signing scheme |
 | `initSeed` | random | 32-byte seed for deterministic account-ID derivation |
 
 ## `useCreateFaucet`
@@ -88,19 +80,16 @@ Creates a fungible-token faucet.
 
 ```tsx
 import { useCreateFaucet } from "@miden-sdk/react";
-import { getWasmOrThrow } from "@miden-sdk/miden-sdk/lazy";
 
 function NewFaucetButton() {
   const { createFaucet, faucet, isCreating } = useCreateFaucet();
 
   const handleCreate = async () => {
-    const { AuthScheme } = await getWasmOrThrow();
     const created = await createFaucet({
       tokenSymbol: "TEST",
       decimals: 8,             // default 8
-      maxSupply: 10_000_000n,  // number | bigint
+      maxSupply: 10_000_000n,  // safe integer or bigint
       storageMode: "public",   // default "private"; public allows FPI reads
-      authScheme: AuthScheme.AuthRpoFalcon512,
     });
     console.log("Faucet:", created.bech32id());
   };
@@ -120,7 +109,7 @@ function NewFaucetButton() {
 | `maxSupply` | required | `bigint \| number` |
 | `decimals` | `8` | Token decimals |
 | `storageMode` | `"private"` | Public faucets are discoverable/readable onchain |
-| `authScheme` | Pass explicitly in 0.17.0 | Numeric WASM signing scheme |
+| `authScheme` | `AuthScheme.Falcon` | Signing scheme |
 
 ## `useSend`
 
@@ -169,7 +158,7 @@ function SendForm({ from, to, usdcFaucetId }: Props) {
 
 `SendResult`: `{ txId: string; note: Note | null }`. `note` is non-null only when `returnNote: true`.
 
-In 0.17.0, `returnNote: true` creates a plain P2ID note and returns it for the application to deliver; it does not send it through the note transport. This path ignores `attachment`, `recallHeight`, and `timelockHeight`, so omit those options when requesting the note object. Combining an `attachment` with either height option is rejected, regardless of `returnNote`.
+With `returnNote: true`, the hook returns the note for your application to deliver. You can include an `attachment`. The hook rejects `recallHeight` and `timelockHeight` with either `returnNote: true` or an attachment.
 
 ## `useMultiSend`
 
@@ -271,13 +260,28 @@ await swap({
 });
 ```
 
+## `useBatch`
+
+Submit [a batch](../web-client/transactions.md#batches) from one or more local accounts. The hook proves each transaction locally, regardless of the provider's prover setting.
+
+```tsx
+import { useBatch } from "@miden-sdk/react";
+
+const { batch, isLoading, error } = useBatch();
+const submit = () => batch({
+  items: [
+    { account: alice, request: first },
+    { account: bob, request: second },
+  ],
+});
+```
+
 ## `useImportAccount`
 
 Imports an account by ID (fetches from network), by previously-exported file, or by seed.
 
 ```tsx
 import { useImportAccount } from "@miden-sdk/react";
-import { getWasmOrThrow } from "@miden-sdk/miden-sdk/lazy";
 
 const { importAccount, account, isImporting, error } = useImportAccount();
 
@@ -288,11 +292,9 @@ const imported = await importAccount({
 });
 
 // By seed — public accounts only
-const { AuthScheme } = await getWasmOrThrow();
 await importAccount({
   type: "seed",
   seed: initSeed,        // Uint8Array
-  authScheme: AuthScheme.AuthRpoFalcon512,
 });
 
 // By file — works for both public and private accounts

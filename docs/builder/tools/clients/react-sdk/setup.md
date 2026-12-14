@@ -10,14 +10,14 @@ sidebar_position: 2
 The React SDK has a hard peer dependency on `@miden-sdk/miden-sdk` — install both:
 
 ```bash
-npm install @miden-sdk/react @miden-sdk/miden-sdk
+npm install @miden-sdk/react@0.18.2 @miden-sdk/miden-sdk@0.18.2
 # or
-yarn add @miden-sdk/react @miden-sdk/miden-sdk
+yarn add @miden-sdk/react@0.18.2 @miden-sdk/miden-sdk@0.18.2
 # or
-pnpm add @miden-sdk/react @miden-sdk/miden-sdk
+pnpm add @miden-sdk/react@0.18.2 @miden-sdk/miden-sdk@0.18.2
 ```
 
-React 18 or newer is required.
+React 18 or newer is required. For Vite, add the [Miden plugin](../../../get-started/setup/installation.md#typescript-project) alongside `react()` in `vite.config.ts`.
 
 ## Wrap your app in `MidenProvider`
 
@@ -28,7 +28,7 @@ import { MidenProvider } from "@miden-sdk/react";
 
 function App() {
   return (
-    <MidenProvider config={{ rpcUrl: "testnet" }}>
+    <MidenProvider config={{ rpcUrl: "http://rpc.localhost" }}>
       <YourApp />
     </MidenProvider>
   );
@@ -39,13 +39,15 @@ Every hook in the rest of this section assumes a `MidenProvider` is mounted some
 
 ## Configuration
 
+The examples use a [local node](../local-node-testing.md). Check [network compatibility](../../network.md#network-availability) before choosing a hosted endpoint.
+
 ```tsx
 <MidenProvider
   config={{
-    rpcUrl: "testnet",           // "devnet" | "testnet" | "localhost" | custom URL
-    prover: "testnet",           // "local" | "devnet" | "testnet" | custom URL
+    rpcUrl: "http://rpc.localhost", // "mainnet" | "devnet" | "testnet" | "localhost" | custom URL
+    prover: "local",             // "local" | "mainnet" | "devnet" | "testnet" | custom URL
     autoSyncInterval: 15_000,    // ms; set to 0 to disable auto-sync
-    noteTransportUrl: "https://transport.miden.io", // optional; required for private notes
+    noteTransportUrl: "http://ntl.localhost", // optional, requires the note-transport profile
   }}
   loadingComponent={<Loading />} // rendered while WASM boots
   errorComponent={<Error />}     // rendered if init fails
@@ -58,11 +60,12 @@ Every hook in the rest of this section assumes a `MidenProvider` is mounted some
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `rpcUrl` | `"devnet" \| "testnet" \| "localhost" \| string` | Node RPC endpoint. Shorthands expand to hosted Miden endpoints; any other string is treated as a raw URL. |
-| `prover` | `"local" \| "devnet" \| "testnet" \| string \| ProverConfig` | Default prover. `"local"` runs in-browser. `ProverConfig` supports a `primary` + `fallback` pair if you want automatic fallback. |
+| `rpcUrl` | `"mainnet" \| "devnet" \| "testnet" \| "localhost" \| string` | Node RPC endpoint. Shorthands expand to hosted Miden endpoints; any other string is treated as a raw URL. |
+| `prover` | `"local" \| "mainnet" \| "devnet" \| "testnet" \| string \| ProverConfig` | Default prover. `"local"` runs in-browser. `ProverConfig` supports a `primary` + `fallback` pair if you want automatic fallback. |
 | `feeFaucetId` | `string` | Optional fee faucet ID before the first sync; subsequent reads use the synced protocol configuration. |
 | `autoSyncInterval` | `number` | Milliseconds between automatic sync pulls. `0` disables the loop (you can still call `sync()` manually). Default: 15000. |
 | `noteTransportUrl` | `string` | Full note transport service URL. Required for `sendPrivate` / `fetchPrivate`. |
+| `callbackTimeoutMs` | `number` | [Worker timeout for external keystore callbacks](../web-client/setup.md#field-reference). |
 | `proverTimeoutMs` | `number` | Per-transaction prover timeout. |
 | `seed` | `Uint8Array` | 32-byte RNG seed for deterministic account-ID derivation in tests. |
 
@@ -70,6 +73,7 @@ Every hook in the rest of this section assumes a `MidenProvider` is mounted some
 
 | Shorthand | Meaning |
 | --- | --- |
+| `mainnet` | Miden mainnet |
 | `devnet` | Development / pre-production testing, fake tokens |
 | `testnet` | Pre-production testing against the hosted Miden testnet |
 | `localhost` | Local node at `http://localhost:57291` |

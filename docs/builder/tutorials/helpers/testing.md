@@ -52,9 +52,9 @@ path = "tests/my_test.rs"
 [dependencies]
 anyhow = "1.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-miden-protocol = "0.17"
-miden-standards = { version = "0.17", features = ["testing"] }
-miden-testing = "0.17"
+miden-protocol = "0.18"
+miden-standards = { version = "0.18", features = ["testing"] }
+miden-testing = "0.18"
 rand = "0.10"
 ```
 
@@ -66,7 +66,7 @@ pub mod helpers;
 
 ## Building Contracts for Tests
 
-Use the `miden` toolchain to build contracts and then load the generated `.masp` artifact:
+Use the [contract toolchain](../../get-started/setup/installation.md#rust-project) to build contracts and then load the generated `.masp` artifact:
 
 ```rust title="integration/src/helpers.rs"
 use std::{path::{Path, PathBuf}, process::Command};

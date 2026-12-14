@@ -14,7 +14,7 @@ Fetches private notes from the Note Transport Layer, then pulls onchain updates 
 ```typescript
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 const summary = await client.sync();
 
@@ -33,6 +33,8 @@ console.log("Updated accounts:", summary.updatedAccounts().length);
 - `committedTransactions(): TransactionId[]` — transactions that were committed.
 - `updatedAccounts(): AccountId[]` — accounts whose onchain state advanced.
 
+Use `client.syncChain()` for onchain updates alone or `client.syncNoteTransport()` to fetch only private notes.
+
 ## Timeout handling
 
 ```typescript
@@ -43,11 +45,11 @@ const summary = await client.sync();
 
 ## Auto-sync on creation
 
-The network factories (`createTestnet`, `createDevnet`) default `autoSync: true`, so one sync runs before the client is returned. `create()` defaults to `false`; pass `autoSync: true` explicitly if you want the same behaviour for a custom endpoint:
+The network factories (`createMainnet`, `createTestnet`, `createDevnet`) default `autoSync: true`, so one sync runs before the client is returned. `create()` delegates to `createTestnet()` unless you supply `rpcUrl`. With an explicit endpoint it defaults to `false`. Pass `autoSync: true` explicitly if you want the same behaviour for a custom endpoint:
 
 ```typescript
 const client = await MidenClient.create({
-  rpcUrl: "localhost",
+  rpcUrl: "http://rpc.localhost",
   autoSync: true,
 });
 ```
@@ -74,7 +76,7 @@ const feeFaucet = await client.feeFaucetId();
 
 ## Store backup and restore
 
-The SDK exposes two **standalone** functions (not methods on `MidenClient`) for snapshotting the entire store:
+The standalone IndexedDB snapshot helpers are deprecated. Restore dumps only with a compatible schema. See [Browser IndexedDB](../../../migration/07-client-changes.md#browser-indexeddb) before changing SDK versions.
 
 ```typescript
 import { exportStore, importStore } from "@miden-sdk/miden-sdk";
