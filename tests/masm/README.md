@@ -29,7 +29,7 @@ The note fixture includes the account fixture's `settings.masm` source. Keep bot
 
 The site's TypeScript compiler emits the checks into the ignored `.cache/masm-checks` directory; Node runs that output directly. No separate checker package or TypeScript runtime is needed. The checker regressions cover source drift, omitted or duplicate fences, malformed navigation metadata, guide order, and index pagination. The [transaction fixture](./transaction-lab/README.md) and [spending-policy fixture](../patterns/spending-policy/README.md) supply the remaining contract-guide validation.
 
-The three guide checkers also verify the SHA-256 hashes of the v0.17 pages tested at [cf0711d](https://github.com/0xMiden/docs/commit/cf0711dec48650f6482182916df997a2f31aa522). Use that revision to run the v0.17 fixtures.
+The three guide checkers also verify the SHA-256 hashes of the v0.17 pages. To run the v0.17 examples, use the fixtures at [cf0711d](https://github.com/0xMiden/docs/commit/cf0711dec48650f6482182916df997a2f31aa522).
 
 When changing MASM navigation, the landing page, sidebars, or Docusaurus configuration, also build the site and check the generated sidebar order and landing-page pagination in current and v0.17:
 

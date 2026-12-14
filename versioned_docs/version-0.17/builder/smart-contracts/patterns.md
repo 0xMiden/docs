@@ -135,11 +135,10 @@ policy's security boundary.
 
 ### Construct and execute locally
 
-The complete local validation fixture is `tests/patterns/spending-policy/` in the
-[Miden docs repository](https://github.com/0xMiden/docs). Its `tests/policy.rs`
-compiles the component with `CodeBuilder`, initializes these slots, and composes
-it with Falcon singlesig authentication. This is the account-construction
-excerpt executed by the tests:
+In the [spending policy example](https://github.com/0xMiden/docs/tree/cf0711dec48650f6482182916df997a2f31aa522/tests/patterns/spending-policy),
+`tests/policy.rs` compiles the component with `CodeBuilder`, initializes these
+slots, and composes it with Falcon singlesig authentication. The tests run this
+account construction code:
 
 ```rust
     let asset = FungibleAsset::mock(balance).unwrap_fungible();
@@ -187,9 +186,10 @@ checks the output-note asset, reduced vault balance, reduced allowance, and nonc
 `add_pending_executed_transaction` followed by `prove_next_block` commits the
 result in MockChain; subsequent transactions read that committed allowance.
 
-From the docs repository root, run:
+From the root of a fresh clone of the docs repository, run:
 
 ```bash
+git switch --detach cf0711dec48650f6482182916df997a2f31aa522
 cargo +1.98.1 test --locked --manifest-path tests/patterns/spending-policy/Cargo.toml
 ```
 

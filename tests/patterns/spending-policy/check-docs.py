@@ -8,7 +8,7 @@ repo = example.parents[2]
 current = repo / "docs/builder/smart-contracts/patterns.md"
 pinned = repo / "versioned_docs/version-0.17/builder/smart-contracts/patterns.md"
 # The v0.17 guide was verified against its own fixture at cf0711d.
-v017_sha256 = "c1fbbc26a91d082c508e22160855d6ba8c97416d5b14f13065f7a09d3b763549"
+v017_sha256 = "894d9dc08edfadb8f874237eafe8aeb076f97b83996d7a64573a2bfefb718766"
 assert sha256(pinned.read_bytes()).hexdigest() == v017_sha256, "v0.17 Patterns guide changed"
 section = current.read_text().split("## Spending policy {#spending-policy}\n", 1)[1]
 section = section.split("## Security\n", 1)[0]

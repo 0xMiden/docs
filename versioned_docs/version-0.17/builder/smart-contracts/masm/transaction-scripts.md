@@ -16,6 +16,7 @@ You need Git and Rust **1.98.1**. The example pins `miden-protocol`, `miden-stan
 
 ```bash
 git clone https://github.com/0xMiden/docs.git
+git -C docs switch --detach cf0711dec48650f6482182916df997a2f31aa522
 cd docs/tests/masm/transaction-lab
 cargo +1.98.1 test --locked --test transaction_scripts -- --nocapture
 ```

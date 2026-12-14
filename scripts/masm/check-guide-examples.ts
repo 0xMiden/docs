@@ -13,17 +13,17 @@ interface GuideSpec {
 export const guideSpecs: readonly GuideSpec[] = [
   {
     project: "first-project",
-    v017Sha256: "24a74b1913f05e9b7022470811dbb520fd02f5e02366da032dec249f155cc226",
+    v017Sha256: "9c8aa505bdb7c51b032726958b66d67b38879966327593fce170deb63c5e6a17",
     files: ["Cargo.toml", "rust-toolchain.toml", "src/area.masm", "src/main.rs"],
   },
   {
     project: "account-components",
-    v017Sha256: "505da6b80e8fceac4cc48ce8ac9323f9ac71c34708efa5cd9ed1bf5d6e0d0d25",
+    v017Sha256: "4a286342bc8302769b1a397395ddcb45271083330a643dc172583d0c895914d0",
     files: ["Cargo.toml", "rust-toolchain.toml", "masm/settings.masm", "masm/update.masm", "src/main.rs"],
   },
   {
     project: "note-scripts",
-    v017Sha256: "fd2db6c3417267c08a41d92e9e0cd1e1614eff86d88eb9b28fd86db0055b6999",
+    v017Sha256: "a0305b7dc3e2dba7ad9a4eae48793004ff232fb4cc21b50174c36c025b74b174",
     files: ["Cargo.toml", "rust-toolchain.toml", "masm/set-value.masm", "src/main.rs"],
   },
 ];

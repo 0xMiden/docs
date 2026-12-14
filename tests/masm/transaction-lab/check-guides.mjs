@@ -11,7 +11,7 @@ const pages = [
   {
     page: "transaction-scripts",
     files: ["expiry.masm", "tests/transaction_scripts.rs"],
-    v017Sha256: "e3337c4a9fed208612f9bb43eb1b278393067d048cf776b547f1a39572ab6c40",
+    v017Sha256: "3a04cdf6a0a87c056888b5940d1de86f567a00ea33fa0bd6fceff994ceccd81a",
   },
   {
     page: "testing-mockchain",
