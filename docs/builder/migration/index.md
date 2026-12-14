@@ -6,7 +6,7 @@ pagination_prev: null
 
 # Migrate from v0.17 to v0.18
 
-[Node v0.18.0](https://github.com/0xMiden/node/releases/tag/v0.18.0) accepts v0.17 clients. That lets you upgrade the node first. The reverse does not work. The [v0.18 Rust client](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.0) needs the new account RPC and note transport APIs. The [Web SDK](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0) also changes how you sign transactions and submit batches.
+If you run your own node, upgrade it first. [Node v0.18.0](https://github.com/0xMiden/node/releases/tag/v0.18.0) accepts v0.17 clients. The [v0.18 Rust client](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.0) needs the new account RPC and note transport APIs. The [Web SDK](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0) also changes how you sign transactions and submit batches.
 
 Upgrading from v0.16? Start with the [v0.16 to v0.17 guide](versioned_docs/version-0.17/builder/migration/index.md).
 
@@ -49,11 +49,11 @@ For a **Rust contract**, keep the guest `miden` crate and `cargo-miden` on their
 | [CLI, node or prover](./01-imports-dependencies.md) | Pin each service to a version that speaks the target protocol. |
 | [Existing client stores](./07-client-changes.md) | Check the native RPC cache or let the browser migrate its database. |
 | [Account RPC or foreign accounts](./03-account-changes.md) | Pass the ID to `GetAccountRequest::new` and select storage and vault policies with `AccountFetch`. |
-| [Vaults and faucets](./05-asset-vault-faucet.md) | Distinguish a missing asset from an asset you did not request. |
+| [Assets and vaults](./05-asset-vault-faucet.md) | Use `bigint` for large amounts in JavaScript. Distinguish a missing asset from one you did not request. |
 | [Private notes](./04-note-changes.md) | Check the transport endpoint. Custom transports must page to a fixed bound. |
 | [Transaction requests](./06-transaction-changes.md) | Pass auth preimages, name the account on each batch item and rebuild saved public foreign account requests. |
 | [Custom proof verification](./02-hashing-crypto.md) | Check the leaf position and path depth against the trusted tree. |
-| [MASM](./08-masm-changes.md) and [VM tooling](./09-vm-assembler.md) | Check package exports and update debug-info readers to version 4. |
+| [MASM](./08-masm-changes.md) and [VM tooling](./09-vm-assembler.md) | Check the versions in `miden-project.toml`, package exports and the v4 debug format. |
 | [Rust contracts](./10-rust-sdk-compiler.md) | Execute your existing packages against the v0.18 host. |
 
 ## Final checklist

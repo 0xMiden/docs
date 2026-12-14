@@ -6,7 +6,22 @@ description: "Use package visibility for cross-module helpers and update tools t
 
 # MASM changes
 
-VM v0.36 adds `pub(package)` for declarations and re-exports. A helper can now be used by other modules in the same package without becoming a public package export. Existing `pub proc` entry points remain public. Only narrow the visibility of a procedure after checking whether another package imports it.
+## Update dynamic dependencies
+
+If you build MASM from source, check `miden-project.toml`. The [standard components in protocol v0.18.0](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-standards/asm/components/miden-project.toml) use the following versions. Update only the dependencies you already link.
+
+```toml title="miden-project.toml"
+[workspace.dependencies]
+miden-core      = { linkage = "dynamic", version = "0.36" }
+miden-protocol  = { linkage = "dynamic", version = "0.17.2" }
+miden-standards = { linkage = "dynamic", version = "0.17.2" }
+```
+
+For a standalone package, use `[dependencies]`. The `0.17.2` entries are MASM package versions. Their Rust crates use `0.18.0`. Reassemble against the libraries your host loads and run a representative transaction. If you ship an existing `.masp`, [test it before rebuilding](./10-rust-sdk-compiler.md#verify-existing-v017-packages).
+
+## Check procedure visibility
+
+Existing `pub proc` entry points stay public. VM v0.36 adds `pub(package)` for helpers shared across modules in one package. Only narrow a procedure's visibility after checking whether another package imports it.
 
 ```masm
 namespace example

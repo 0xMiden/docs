@@ -6,7 +6,13 @@ description: "Choose an account vault fetch policy, request proofs for particula
 
 # Assets, vault & faucet changes
 
-The protocol v0.18 release updates the VM dependency. Existing v0.17 asset IDs and faucet addresses do not need a new representation for this upgrade. The change for a client is **which vault data it receives** when it fetches an account. [Protocol changes from v0.17.1 to v0.18.0](https://github.com/0xMiden/protocol/compare/v0.17.1...v0.18.0)
+You can keep your [v0.17 asset IDs and faucet addresses](https://github.com/0xMiden/protocol/compare/v0.17.1...v0.18.0).
+
+## Use `bigint` for large Web SDK amounts
+
+The [v0.18.1 Web SDK and React hooks](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.1) reject amounts passed as JavaScript `number` values unless they are safe integers. Check calls to `send` and `mint` and the `maxSupply` you set when creating a faucet.
+
+For amounts above `Number.MAX_SAFE_INTEGER`, pass a `bigint`. Convert strings in base units directly with `BigInt("9007199254740993")`. Going through `Number` first rounds this value to `9007199254740992`.
 
 ## Choose which assets to fetch
 

@@ -6,13 +6,13 @@ description: "Pin the v0.18 host and service versions, including the v0.36 VM, a
 
 # Imports & dependencies
 
-Use the v0.18 patch releases for the components your app actually ships. These numbers describe different packages.
+Use the versions below for the components your app ships. For MASM dependencies, see [`miden-project.toml`](./08-masm-changes.md#update-dynamic-dependencies).
 
 | Component | v0.17 application | v0.18 target |
 | --- | --- | --- |
 | Host Rust client, CLI and SQLite store | 0.17.x | 0.18.2 |
 | Web SDK, React SDK and wallet adapters | 0.17.x | 0.18.2 |
-| Protocol, standards and transaction crates | 0.17.x | 0.18.0 |
+| Rust protocol, standards and transaction crates | 0.17.x | 0.18.0 |
 | VM, assembler and crypto **libraries** | 0.35.x | 0.36.x. The Rust client v0.18.2 lockfile resolves these to 0.36.2 |
 | Local node | 0.17.x | 0.18.3 for protocol 0.18 |
 | Rust contract guest SDK and compiler | `miden` 0.15.0, `cargo-miden` 0.11.0 | See [contract build compatibility](./10-rust-sdk-compiler.md) |
@@ -64,8 +64,7 @@ Stop the first setup with `miden +0.18.0 node down`. For the second, run `docker
 
 Back up the service databases and stop the services before applying their release migrations. Use the data directory and configuration of the instance you are upgrading.
 
-- **Validator.** Node v0.18.0 requires `miden-validator migrate`. By v0.18.3 new genesis configurations use `miden-genesis build` and validator public key arguments use `0x`-prefixed hex.
-- **Network transaction builder.** Node v0.18.3 requires `miden-ntx-builder migrate` for its database.
-- **Funding service.** Replace `--deposit-scan-interval` with `--poll-interval`. From v0.18.1 startup requires an explicit bootstrap, a persistent data directory and `--signing-key-file` in place of `--account-file`.
-
-Review the migration instructions for the services you run. [Node v0.18.0](https://github.com/0xMiden/node/releases/tag/v0.18.0) · [Node v0.18.1](https://github.com/0xMiden/node/releases/tag/v0.18.1) · [Node v0.18.3](https://github.com/0xMiden/node/releases/tag/v0.18.3)
+- **Validator.** When upgrading to [node v0.18.0](https://github.com/0xMiden/node/releases/tag/v0.18.0), run `miden-validator migrate`. In v0.18.3, use `0x`-prefixed hex for validator public keys in scripts for the validator, funding service and network monitor.
+- **Genesis scripts.** In v0.18.3, replace `miden-validator genesis` with `miden-genesis build` and rename `MIDEN_VALIDATOR_GENESIS_*` to `MIDEN_GENESIS_*`. If you use `faucet` or `record-nonces`, pass [command-line flags](https://github.com/0xMiden/node/blob/v0.18.3/bin/genesis/README.md) instead of `config.json` or `nonces.json`.
+- **Network transaction builder.** Run `miden-ntx-builder migrate` when upgrading its database to [v0.18.3](https://github.com/0xMiden/node/releases/tag/v0.18.3).
+- **Funding service.** Replace `--deposit-scan-interval` with `--poll-interval`. Starting with [v0.18.1](https://github.com/0xMiden/node/releases/tag/v0.18.1), bootstrap the service explicitly, persist its data directory and replace `--account-file` with `--signing-key-file`.

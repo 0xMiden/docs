@@ -35,6 +35,8 @@ Pass a non-empty multiple of four felts. Passing the four felts of a commitment 
 
 For standard accounts that need fee conversion, start with `await client.feeAwareTransactionRequestBuilder(account)`. Calling `withAuthArgs` clears the builder's fee-conversion salt and `withFeeConversionSalt` clears its auth arguments. For a multisig, supply `feeConversionSalt` to the client helper so it can prepare the proposal with the right arguments. [Web SDK auth change](https://github.com/0xMiden/web-sdk/pull/522)
 
+With an external keystore in a browser Web Worker, [`sign` now waits indefinitely](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0) by default. To keep the previous 30-second limit, set `callbackTimeoutMs: 30_000` in the options for `MidenClient.create` or the React `MidenProvider` config. This limit applies to `sign`, `getKey` and `insertKey`.
+
 ## Give each batch item an executing account
 
 The v0.17 call below executes both requests on Alice's account. Preserve that behavior by putting Alice on **both** items.
@@ -65,9 +67,23 @@ The low-level WASM call is `submitNewTransactionBatch(items)` with each item con
 
 ## Confirm the batch before acting on it
 
-The returned block number is the chain tip at submission. It does not identify the block that committed the transactions. In [Web SDK v0.18.2](https://github.com/0xMiden/web-sdk/blob/v0.18.2/crates/web-client/js/resources/transactions.js), pass `{ waitForConfirmation: true }` as the second argument to `submitBatch` to wait for the transactions. On [v0.18.0](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0), this option can time out. Sync and check each transaction's status with `client.transactions.list()`.
+The returned block number is the chain tip at submission. In [Web SDK v0.18.2](https://github.com/0xMiden/web-sdk/blob/v0.18.2/crates/web-client/js/resources/transactions.js), pass `{ waitForConfirmation: true }` as the second argument to `submitBatch` to wait for every transaction to commit. On [v0.18.0](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0), the confirmation poll can time out even after commitment.
 
-**Batches prove locally**, including when a remote prover is configured for single transactions. A browser using a Web Worker can keep rendering, but other calls on the same client queue behind the batch. On a mock chain, call `proveBlock()` after a batch before the next submission. [Web SDK v0.18.0 batching changes](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0)
+If a batch call fails, [check the outcome](https://github.com/0xMiden/web-sdk/blob/v0.18.2/docs/external/src/web-client/library/transactions.md#waitforconfirmation-semantics) before retrying.
+
+- **Confirmation timed out.** Sync and check the transactions with `client.transactions.list()`.
+- **`ApplyTransactionAfterSubmitFailed`.** The node accepted the batch, but the local update failed. Sync without resubmitting.
+- **`BATCH_SUBMISSION_OUTCOME_UNKNOWN`.** The node may have accepted the batch. Keep `error.transactionIds` to check for commitment. Calling `submitBatch` again generates different transaction IDs. To retry the original proof in v0.18.2, use the handle from the error as shown below. If the retry reports a conflict, look up the original IDs on the node.
+
+```js title="Inside the catch block for submitBatch"
+if (error?.code !== "BATCH_SUBMISSION_OUTCOME_UNKNOWN") throw error;
+
+// A Web Worker returns a submission ID. Node.js and the main thread return the submission.
+const submission = error.submission ?? { submissionId: error.submissionId };
+await client.transactions.retryProvenBatch(submission);
+```
+
+[Batches prove locally](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0) even if you configured a remote prover for single transactions. Other calls on the same client queue behind the batch. On a mock chain, call `proveBlock()` after a batch before the next submission.
 
 ## Rebuild persisted requests when they contain public foreign accounts
 
