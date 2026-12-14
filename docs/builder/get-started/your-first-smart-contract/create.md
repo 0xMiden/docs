@@ -97,9 +97,13 @@ cross-component dependencies in the published SDK.
 
 ## Building Your Contracts
 
-The published `miden-base-macros` 0.15.0 can fail to compile with `unresolved import syn::visit_mut`. This blocks building both contracts from source.
+Add this line under `[build-dependencies]` in both `contracts/counter-account/Cargo.toml` and `contracts/increment-note/Cargo.toml`. It enables the `syn` feature required by `miden-base-macros`.
 
-You can build individual contracts by navigating to their directory and running the Miden build command:
+```toml
+syn = { version = "2", features = ["visit-mut"] }
+```
+
+From the workspace root, build the account first, then the note:
 
 ```bash title=">_ Terminal"
 # Build the counter account contract
@@ -109,6 +113,7 @@ miden build
 # Build the increment note contract
 cd ../increment-note
 miden build
+cd ../..
 ```
 
 This compiles the Rust contract code into a Miden package (`.masp` file), making it ready for deployment and interaction.

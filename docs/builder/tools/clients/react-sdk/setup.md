@@ -17,7 +17,15 @@ yarn add @miden-sdk/react@0.18.2 @miden-sdk/miden-sdk@0.18.2
 pnpm add @miden-sdk/react@0.18.2 @miden-sdk/miden-sdk@0.18.2
 ```
 
-React 18 or newer is required. For Vite, add the [Miden plugin](../../../get-started/setup/installation.md#typescript-project) alongside `react()` in `vite.config.ts`.
+React 18 or newer is required. For Vite 5 or 6, [install the Miden plugin](../../../get-started/setup/installation.md#typescript-project) and keep `react()` in `vite.config.ts`.
+
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { midenVitePlugin } from "@miden-sdk/vite-plugin";
+
+export default defineConfig({ plugins: [react(), midenVitePlugin()] });
+```
 
 ## Wrap your app in `MidenProvider`
 
@@ -39,7 +47,7 @@ Every hook in the rest of this section assumes a `MidenProvider` is mounted some
 
 ## Configuration
 
-The examples use a [local node](../local-node-testing.md). Check [network compatibility](../../network.md#network-availability) before choosing a hosted endpoint.
+The examples use a [local node](../local-node-testing.md). For private notes, [enable Note Transport](../local-node-testing.md#private-note-delivery). Check [network compatibility](../../network.md#network-availability) before choosing a hosted endpoint.
 
 ```tsx
 <MidenProvider

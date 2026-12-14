@@ -1,10 +1,10 @@
 ---
 sidebar_position: 2
 title: CLI Basics
-description: Learn essential Miden CLI commands to create your wallet and mint your first tokens.
+description: Learn essential Miden CLI commands to create and fund your wallet.
 ---
 
-This guide covers essential Miden CLI commands for creating accounts, minting and managing tokens. Make sure to have [installed Miden development tools](./installation.md) using the `midenup` toolchain.
+This guide covers essential Miden CLI commands for creating and funding accounts. Make sure to have [installed Miden development tools](./installation.md) using the `midenup` toolchain.
 
 ## Create Your First Account
 
@@ -122,7 +122,7 @@ If you have multiple accounts, set which one to use as default:
 miden client account --default <ACCOUNT_ID>
 ```
 
-## Mint Your First Tokens
+## Fund Your Account
 
 [Request a funding note](../../tools/clients/local-node-testing.md#fund-an-account) for the wallet you just created. The local funding service sends a public note containing native fee tokens.
 
@@ -172,10 +172,10 @@ Follow the [Rust project setup](./installation.md#rust-project) to configure the
 **Vite Frontend Project:**
 
 ```bash title=">_ Terminal"
-# Using Yarn
-yarn create vite miden-app --template react-ts
-# Using NPM
-npx create-vite miden-app --template react-ts
+# Using npm or Yarn Classic
+npx create-vite@6 miden-app --template react-ts
+# Using Yarn 2+
+yarn dlx create-vite@6 miden-app --template react-ts
 ```
 
 Then `cd miden-app` and [install the React SDK](../../tools/clients/react-sdk/setup.md#install).

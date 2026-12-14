@@ -14,7 +14,7 @@ Use a local node when a test needs real node state: public accounts, block commi
 | --- | --- |
 | Browser or app testing against a local network | The node repo Docker Compose stack |
 | Rust client integration tests | `TEST_MIDEN_NETWORK=localhost` against a running local node |
-| Private note delivery | The node Compose stack with the `note-transport` profile enabled |
+| Private note delivery | [Enable the `note-transport` profile](#private-note-delivery) |
 | Packaged local network | [Midenup node commands](../midenup.md#run-a-local-node), with Docker Compose v2.34.0 or newer |
 
 Docker Compose is the supported default path for running the current local node stack. The rust-sdk repo also has a `make start-node` helper for its own integration tests, but that helper runs the test node directly with Cargo and is not the operator-facing Docker workflow.
@@ -124,7 +124,11 @@ const client = await MidenClient.create({
 await client.sync();
 ```
 
-For private note delivery, enable the optional Note Transport service included in the node Compose stack:
+### Private note delivery
+
+If you used `miden node up`, run `miden +0.18.0 node down` to free the ports. Then follow [Chain and private notes](../../migration/01-imports-dependencies.md#run-a-local-network) to start the published network with Note Transport. This starts a separate chain.
+
+For the source build, run this from the `miden-node` directory:
 
 ```bash
 docker compose --profile note-transport up -d
@@ -144,7 +148,7 @@ const client = await MidenClient.create({
 
 ## React SDK configuration
 
-Use the same endpoints through `MidenProvider`:
+Use the same endpoints through `MidenProvider`. Omit `noteTransportUrl` unless you enabled [private note delivery](#private-note-delivery).
 
 ```tsx
 import { MidenProvider } from "@miden-sdk/react";

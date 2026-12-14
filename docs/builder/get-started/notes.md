@@ -170,7 +170,7 @@ import {
     type AccountId,
     MidenClient,
     Note,
-} from "@miden-sdk/miden-sdk";
+} from "@miden-sdk/miden-sdk/mt";
 
 const WAIT_TIMEOUT_MS = 300_000;
 
@@ -201,7 +201,7 @@ export async function fundAccount(
 
     while (Date.now() < deadline) {
         await client.sync();
-        const notes = await client.notes.listAvailable({ account: accountId });
+        const notes = await client.notes.listAvailable({ account: accountId.toString() });
         const fundingNote = notes.find(
             (note) => note.id()?.toString() === normalizedId,
         );
@@ -396,7 +396,7 @@ async fn main() -> anyhow::Result<()> {
 ```
 
 ```typescript title="src/demo.ts"
-import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
+import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk/mt";
 import { fundAccount } from "./funding";
 
 export async function demo() {
@@ -675,7 +675,7 @@ async fn main() -> anyhow::Result<()> {
 ```
 
 ```typescript title="src/demo.ts"
-import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
+import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk/mt";
 import { fundAccount } from "./funding";
 
 export async function demo() {
@@ -1034,7 +1034,7 @@ async fn main() -> anyhow::Result<()> {
 ```
 
 ```typescript title="src/demo.ts"
-import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
+import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk/mt";
 import { fundAccount } from "./funding";
 
 export async function demo() {

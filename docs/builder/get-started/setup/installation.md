@@ -207,7 +207,7 @@ cd my-test-project
 
 If successful, you'll see a new directory with Miden project files. The generated `rust-toolchain.toml` selects the Rust toolchain and components required by the project.
 
-In `integration/Cargo.toml`, replace the five Miden entries under `[dependencies]` and add `hex` for reading funding notes. Keep the other dependencies and the guest manifests in `contracts/` unchanged.
+In `integration/Cargo.toml`, replace the five Miden entries under `[dependencies]` and add `hex` for reading funding notes. Keep the other dependencies in this file unchanged.
 
 ```toml title="integration/Cargo.toml"
 miden-client = { version = "0.18.2", features = ["tonic"] }
@@ -226,19 +226,30 @@ For each Rust code example in the following pages, add a new binary under
 The TypeScript examples use the [`@miden-sdk/miden-sdk`](https://www.npmjs.com/package/@miden-sdk/miden-sdk) package and its `MidenClient` API. The SDK ships WebAssembly that runs in the browser, so the simplest runnable setup is a minimal Vite project:
 
 ```bash title=">_ Terminal"
-npm create vite@latest miden-app -- --template vanilla-ts
+npm create vite@6 miden-app -- --template vanilla-ts
 cd miden-app
 npm install @miden-sdk/miden-sdk@0.18.2
-npm install -D @miden-sdk/vite-plugin@0.18.2
 ```
 
-Add the Miden plugin so Vite can load the SDK's WebAssembly and worker files.
+The Miden plugin supports Vite 5 and 6. Install it to load the SDK's WebAssembly and worker files.
+
+```bash title=">_ Terminal"
+npm install -D @miden-sdk/vite-plugin@0.18.2
+# or
+yarn add -D @miden-sdk/vite-plugin@0.18.2
+# or
+pnpm add -D @miden-sdk/vite-plugin@0.18.2
+```
+
+The transaction examples use the multithreaded SDK (`/mt`) to speed up proving in the browser. Enable cross-origin isolation for its workers.
 
 ```ts title="vite.config.ts"
 import { defineConfig } from "vite";
 import { midenVitePlugin } from "@miden-sdk/vite-plugin";
 
-export default defineConfig({ plugins: [midenVitePlugin()] });
+export default defineConfig({
+    plugins: [midenVitePlugin({ crossOriginIsolation: true })],
+});
 ```
 
 Open `src/main.ts` and replace its contents with a simple entry point that calls your demo:

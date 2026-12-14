@@ -127,6 +127,7 @@ await client.notes.sendPrivateOutput({
 // On the client that tracks the recipient, fetch incrementally from the
 // stored transport cursor.
 await recipientClient.notes.fetchPrivate();
+await recipientClient.syncChain(); // Resolve the note IDs and inclusion proofs.
 
 // Now inspect the inbox
 const notes = await recipientClient.notes.list();

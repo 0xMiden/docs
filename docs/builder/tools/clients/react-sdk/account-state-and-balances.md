@@ -37,7 +37,7 @@ export function App() {
       config={{
         rpcUrl: "http://rpc.localhost",
         prover: "local",
-        noteTransportUrl: "https://transport.miden.io",
+        noteTransportUrl: "http://ntl.localhost", // requires the note-transport profile
         autoSyncInterval: 15_000,
       }}
       loadingComponent={<p>Loading Miden...</p>}

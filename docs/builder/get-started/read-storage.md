@@ -303,7 +303,7 @@ async fn main() -> anyhow::Result<()> {
 ```
 
 ```typescript title="src/demo.ts"
-import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
+import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk/mt";
 import { fundAccount } from "./funding";
 
 export async function demo() {

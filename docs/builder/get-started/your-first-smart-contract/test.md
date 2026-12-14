@@ -36,7 +36,7 @@ This makes testing faster, more reliable, and easier to debug than testing again
 
 ## Running the Tests
 
-Execute your tests from the integration directory using the standard Cargo test command:
+From the workspace root, run the integration tests:
 
 ```bash title="Terminal"
 cd integration

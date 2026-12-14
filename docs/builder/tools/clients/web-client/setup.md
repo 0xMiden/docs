@@ -17,7 +17,7 @@ yarn add @miden-sdk/miden-sdk@0.18.2
 pnpm add @miden-sdk/miden-sdk@0.18.2
 ```
 
-If you use Vite, add the [Miden plugin](../../../get-started/setup/installation.md#typescript-project) to load the WebAssembly and worker files.
+For Vite 5 or 6, install and configure the [Miden plugin](../../../get-started/setup/installation.md#typescript-project) to load the WebAssembly and worker files.
 
 The SDK targets modern browsers (Chrome, Firefox, Safari, Edge). The browser build uses WebAssembly and a Web Worker when available. Under Node 20+, the package automatically selects its native N-API binding with SQLite-backed storage.
 
@@ -39,7 +39,7 @@ import { MidenClient } from "@miden-sdk/miden-sdk";
 // Local Docker Compose node (gRPC-Web)
 const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
-// Local node — "localhost" / "local" shorthand resolves to http://localhost:57291
+// Native RPC (Node.js) — "localhost" / "local" resolves to http://localhost:57291
 const local = await MidenClient.create({ rpcUrl: "localhost" });
 
 // Any custom URL
@@ -62,7 +62,7 @@ All factories are async because they initialize the platform runtime and client 
 | Option | Type | Description |
 | --- | --- | --- |
 | `rpcUrl` | `"testnet" \| "mainnet" \| "devnet" \| "localhost" \| "local" \| string` | Node RPC endpoint. Shorthands expand to the hosted Miden endpoints; any other string is treated as a raw URL. |
-| `noteTransportUrl` | `"testnet" \| "mainnet" \| "devnet" \| string` | Note transport service endpoint. Required for private-note `sendPrivate` / `fetchPrivate`. |
+| `noteTransportUrl` | `"testnet" \| "mainnet" \| "devnet" \| string` | Required for `sendPrivate` / `fetchPrivate`. For [local delivery](../local-node-testing.md#private-note-delivery), use `http://ntl.localhost` in the browser. |
 | `proverUrl` | `"local" \| "mainnet" \| "devnet" \| "testnet" \| string` | Default prover for transactions. `"local"` runs in the current environment; remote shorthands and URLs route to a remote / delegated prover. |
 | `feeFaucetId` | `string` | Optional fee faucet ID (hex or bech32) before the first sync. After syncing, the client reads it from the chain's protocol configuration. |
 | `autoSync` | `boolean` | When `true`, the client runs one sync pass before the promise resolves. |
