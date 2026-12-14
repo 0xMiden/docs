@@ -126,7 +126,7 @@ await client.sync();
 
 ### Private note delivery
 
-If you used `miden node up`, run `miden +0.18.0 node down` to free the ports. Then follow [Chain and private notes](../../migration/01-imports-dependencies.md#run-a-local-network) to start the published network with Note Transport. This starts a separate chain.
+If you used `miden node up`, run `miden +0.18.0 node down` to free the ports. Then follow [Chain and private notes](../../migration/01-imports-dependencies.md#run-a-local-network) to start the published network with Note Transport. This starts a separate chain, so use a new `storeName` in the browser.
 
 For the source build, run this from the `miden-node` directory:
 
@@ -142,7 +142,7 @@ const client = await MidenClient.create({
   proverUrl: "local",
   noteTransportUrl: "http://ntl.localhost",
   autoSync: false,
-  storeName: "miden-local-dev",
+  storeName: "miden-local-notes",
 });
 ```
 
