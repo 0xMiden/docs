@@ -1,70 +1,48 @@
 ---
 sidebar_position: 1
 title: "Imports & Dependencies"
-description: "Pin the v0.18 host and service versions, including the v0.36 VM, and choose a compatible node."
+description: "Choose compatible Rust and Web packages, check the Testnet CLI and migrate a v0.18.3 node and validator."
 ---
 
 # Imports & dependencies
 
-Use the versions below for the components your app ships. For MASM dependencies, see [`miden-project.toml`](./08-masm-changes.md#update-dynamic-dependencies).
-
-| Component | v0.17 application | v0.18 target |
+| Component | v0.18 application | v0.19 target |
 | --- | --- | --- |
-| Host Rust client, CLI and SQLite store | 0.17.x | 0.18.2 |
-| Web SDK, React SDK and wallet adapters | 0.17.x | 0.18.2 |
-| Rust protocol, standards and transaction crates | 0.17.x | 0.18.0 |
-| VM, assembler and crypto **libraries** | 0.35.x | 0.36.x. The Rust client v0.18.2 lockfile resolves these to 0.36.2 |
-| Local node | 0.17.x | 0.18.3 for protocol 0.18 |
-| Rust contract guest SDK and compiler | `miden` 0.15.0, `cargo-miden` 0.11.0 | See [contract build compatibility](./10-rust-sdk-compiler.md) |
+| [Rust client, CLI, SQLite store and client proto](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | 0.18.2 | 0.19.1 |
+| [Web SDK, React SDK and wallet adapters](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1) | 0.18.2 | 0.19.1 |
+| [Protocol, standards and transaction crates](https://github.com/0xMiden/protocol/releases/tag/v0.19.0) | 0.18.0 | 0.19.0 |
+| [Node, validator and `miden-node-proto-build`](https://github.com/0xMiden/node/releases/tag/v0.18.4) | 0.18.3 | 0.18.4 |
 
-The Rust client and protocol declare Rust 1.98.1 as their minimum. Building node v0.18.3 from source requires Rust 1.99.1. When pinning VM crates directly, take their patch versions from one tested Cargo lockfile. The protocol v0.18.0 lockfile uses 0.36.1 and the Rust client v0.18.2 lockfile uses 0.36.2. [Client lockfile](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/Cargo.lock) · [Protocol release](https://github.com/0xMiden/protocol/releases/tag/v0.18.0) · [Node v0.18.3 release](https://github.com/0xMiden/node/releases/tag/v0.18.3)
+[Rust client v0.19.0](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.0) and [Web SDK v0.19.0](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.0) are the first releases that follow the Testnet quorum change. The [Web SDK v0.19.1](https://github.com/0xMiden/web-sdk/blob/v0.19.1/Cargo.toml) pins Rust client v0.19.1 and fixes [missing key lookups](./03-account-changes.md#handle-a-missing-key) and [IndexedDB note writes](./04-note-changes.md#check-browser-note-queries). If you use Vite 7 or 8, `@miden-sdk/vite-plugin` v0.19 accepts both as peer dependencies.
 
-## Pin the CLI
+Rust client v0.19.1 fixes `GrpcClient::get_status_unversioned` on `wasm32` and updates [the SQLite dependency](./07-client-changes.md#native-rust-client-and-cli). If you use `miden-web3signer-authenticator` or `miden-client-integration-tests` directly, update those crates to 0.19.1 too.
 
-Use midenup v1.3.0 or later. The numbered channel keeps the same tools when the `testnet` alias moves to a newer release.
+If a Windows install fails because the generated `prepare` script calls `true`, replace `miden-skills sync || true` with `miden-skills sync || exit 0` in `package.json`. Keep any other commands in the script.
 
-```sh
-midenup install 0.18.0
-miden +0.18.0 client --version
-```
+## Update Rust in CI
 
-Expect `miden-client 0.18.2`. The channel also lists optional components. Install the node separately if you want to run it through midenup. If you use a remote prover, the channel specifies v0.18.1. See the [toolchain manifest](https://0xmiden.github.io/midenup/v3/manifest.json) and [midenup commands](https://github.com/0xMiden/midenup/blob/v1.3.0/README.md).
+The client, CLI, node and validator require Rust **1.100.1** to build. The [protocol crates](https://github.com/0xMiden/protocol/blob/v0.19.0/Cargo.toml) still declare 1.98.1. A project that includes the client must satisfy the higher minimum.
+
+If you build the Web SDK from source, use its [pinned toolchain](https://github.com/0xMiden/web-sdk/blob/v0.19.1/rust-toolchain.toml), `nightly-2026-11-06`. Applications consuming the npm packages do not need a Rust toolchain. For a contract's guest crate, see [Rust contracts and the compiler](./10-rust-sdk-compiler.md).
+
+## Check the Testnet CLI
+
+If you use midenup, check `miden client --version`. To check the `testnet` toolchain specifically, use `miden +testnet client --version`. The [manifest](https://0xmiden.github.io/midenup/v3/manifest.json) lists the client for each channel. While `testnet` selects channel 0.18.0, the command prints `miden-client 0.18.2`. This client cannot sync past the quorum change.
+
+If your toolchain still supplies a v0.18 client, download the [standalone v0.19.1 CLI](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) for your platform. Name it `miden-client`, make it executable and put it on your path. Check that `miden-client --version` prints `miden-client 0.19.1`. Use that binary for [the first sync](./07-client-changes.md#verify-the-upgrade). The command `miden client` still runs the client selected by midenup.
 
 ## Run a local network
 
-For a **new test chain**, use Docker Compose 2.34.0 or later. Choose one of these setups. They use the same ports.
+A v0.19 client can sync with **node v0.18.3** while the validator configuration stays fixed. The client tries `SyncChainMmrV2` and falls back to `SyncChainMmr` only for gRPC `Unimplemented`. The older endpoint can skip the block that authorizes a new validator set. [State sync implementation](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/sync/state_sync.rs)
 
-**Chain only.** Install the optional node component and start it.
+To test a quorum change, use **node v0.18.4**. It runs protocol v0.19.0. For a fresh local chain, use a separate client store. For private notes, enable the [`note-transport` profile](https://github.com/0xMiden/node/blob/v0.18.4/compose/note-transport.yml) and configure the client's transport endpoint.
 
-```sh
-midenup install 0.18.0 --component node
-miden +0.18.0 node up
-```
+### Upgrade existing services
 
-**Chain and private notes.** Start the published v0.18.3 network with the `note-transport` profile. The default network omits this service.
+Stop the services and back up their data directories. Use the v0.18.4 binaries for the following steps.
 
-```sh
-network=oci://ghcr.io/0xmiden/miden-local-network:v0.18.3
-docker compose -p miden-018 -f "$network" --profile note-transport up -d
-```
+1. Run `miden-node migrate` for the node and `miden-validator migrate` for each validator. Pass each service its existing `--data-directory`. These migrations apply to the service databases. The [client store](./07-client-changes.md) opens separately.
+2. Start a trusted full node. Set `--recovery.url` or `MIDEN_VALIDATOR_RECOVERY_URL` on each validator to that node's RPC URL. The validator uses it to catch up after missing blocks.
+3. If you build `SignBlock` requests yourself, include the active protocol configuration whenever its commitment changes.
 
-Once the node is ready, run the following in an **empty directory**. Omit `--note-transport-endpoint` and its URL for a chain-only test. The CLI leaves private note transport disabled for `localhost` unless you supply the endpoint.
-
-```sh
-miden +0.18.0 client init --local --network localhost \
-  --note-transport-endpoint http://localhost:57292
-miden +0.18.0 client sync
-```
-
-Native clients use `http://localhost:57291` for RPC. Browser clients use `http://rpc.localhost` for RPC and `http://ntl.localhost` for note transport. Check [private note delivery](./04-note-changes.md) separately.
-
-Stop the first setup with `miden +0.18.0 node down`. For the second, run `docker compose -p miden-018 -f "$network" --profile note-transport down` in the same shell. See [local network development](https://github.com/0xMiden/node/blob/v0.18.3/docs/external/src/local-network-development.md).
-
-## If you operate the local services
-
-Back up the service databases and stop the services before applying their release migrations. Use the data directory and configuration of the instance you are upgrading.
-
-- **Validator.** When upgrading to [node v0.18.0](https://github.com/0xMiden/node/releases/tag/v0.18.0), run `miden-validator migrate`. In v0.18.3, use `0x`-prefixed hex for validator public keys in scripts for the validator, funding service and network monitor.
-- **Genesis scripts.** In v0.18.3, replace `miden-validator genesis` with `miden-genesis build` and rename `MIDEN_VALIDATOR_GENESIS_*` to `MIDEN_GENESIS_*`. If you use `faucet` or `record-nonces`, pass [command-line flags](https://github.com/0xMiden/node/blob/v0.18.3/bin/genesis/README.md) instead of `config.json` or `nonces.json`.
-- **Network transaction builder.** Run `miden-ntx-builder migrate` when upgrading its database to [v0.18.3](https://github.com/0xMiden/node/releases/tag/v0.18.3).
-- **Funding service.** Replace `--deposit-scan-interval` with `--poll-interval`. Starting with [v0.18.1](https://github.com/0xMiden/node/releases/tag/v0.18.1), bootstrap the service explicitly, persist its data directory and replace `--account-file` with `--signing-key-file`.
+The [node release notes](https://github.com/0xMiden/node/releases/tag/v0.18.4) cover both migrations. If a script pipes command output to another process, read local tracing output from stderr.

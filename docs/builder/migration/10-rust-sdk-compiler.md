@@ -1,63 +1,35 @@
 ---
 sidebar_position: 10
 title: "Rust Contract SDK & Compiler"
-description: "Choose the Rust guest toolchain independently of the v0.18 host and verify existing compiled packages."
+description: "Upgrade Rust integration tests separately from the guest SDK and check the compiled packages your application loads."
 ---
 
 # Rust contracts and the compiler
 
-Update `miden-client` to v0.18 in the application that submits transactions. The `miden` crate in an account or note project targets the guest VM and follows a different release schedule.
+## Update the host project
 
-## Check the compiler that produced your package
+In the crate that runs integration tests, update [the client and protocol dependencies](./index.md#quick-upgrade). If the test uses `miden-testing` or `miden-standards` directly, move those crates to 0.19.0 as well. Preserve any `testing` features the test enables.
 
-The published `cargo-miden` and `midenc` v0.11.0 release uses the `miden` guest SDK v0.15.0, VM v0.35 and protocol v0.17. The compiler's move to VM v0.36 and protocol v0.18 landed separately in compiler PR #1497. The numbered `midenup` v0.18.0 channel supplies host tools and omits `midenc` and `cargo-miden`. For a reproducible build, record the compiler revision, guest crate versions and Cargo lockfile alongside the package. [Published compiler toolchain](https://github.com/0xMiden/compiler/releases/tag/v0.11.0) · [Compiler update for protocol v0.18](https://github.com/0xMiden/compiler/pull/1497) · [midenup manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
+Keep the contract's `miden` dependency and compiler pins separate. The published [`cargo-miden` and `midenc` v0.11.0](https://github.com/0xMiden/compiler/blob/v0.11.0/Cargo.toml) use the [`miden` guest SDK v0.15.0](https://github.com/0xMiden/compiler/releases/tag/sdk/v0.15.0), VM 0.35.0 and protocol 0.17.0. If you use that release, keep its [guest toolchain](https://github.com/0xMiden/compiler/blob/v0.11.0/rust-toolchain.toml) (`nightly-2026-09-01`) separate from the Rust 1.100.1 toolchain used to build the client.
 
-## Verify existing v0.17 packages
+If you use midenup, keep channel `0.17.0` in the contract's `miden-toolchain.toml` for this compiler. It supplies both `cargo-miden` and `midenc`. [Channel 0.18.0](https://0xmiden.github.io/midenup/v3/manifest.json) omits them.
 
-1. Keep the original `.masp` files and their recorded procedure or note script roots. Both VM lines use package format 7.
-2. Load the **actual package** with the v0.18 consumer. The Web SDK example below checks a note script. For an account component, construct it using the storage slots that its interface requires.
-3. Exercise the note or component in a transaction on a matching v0.18 stack. Package decoding alone does not exercise host procedures, linked libraries or storage assumptions.
-4. If you need source-level debugging, rebuild the debug section with the VM v0.36 toolchain. See [VM and assembler changes](./09-vm-assembler.md).
+## Check the package your application loads
+
+The validator quorum change affects block verification. It does not require rebuilding a contract. If you updated the compiler or linked libraries at the same time, check the original package before replacing it.
+
+For a note, compare the script root with the one recorded by your application. Pass the bytes of the actual `.masp` file.
 
 ```ts
 import { NoteScript, Package } from "@miden-sdk/miden-sdk";
 
-// bytes is the Uint8Array containing your note package.
-const script = NoteScript.fromPackage(Package.deserialize(bytes));
-const root = script.root().toHex();
+function noteRoot(bytes: Uint8Array) {
+  return NoteScript.fromPackage(Package.deserialize(bytes)).root().toHex();
+}
 ```
 
-## Example from the v0.17 frontend template
+Run the existing integration test on a v0.19 mock chain with the shipped account and note packages. Check the resulting account storage or vault balance. If you rebuilt the packages, repeat the test with the new files. A successful decode alone cannot tell you whether the host supplies all the [linked libraries](./08-masm-changes.md#update-dynamic-dependencies).
 
-The v0.18.2 Web SDK can deserialize the template's `counter-account.masp` as a library and load `increment-note.masp` as a note script. The same two files also executed together on a protocol v0.18 MockChain. Consuming the increment note and committing the next block changed the counter from 0 to 1. [Versioned frontend template packages](https://github.com/0xMiden/frontend-template/tree/28e24f20eea1c68edd3da5ffaee79ff59f4914f9/public/packages)
+For the [counter example in the v0.18 guide](versioned_docs/version-0.18/builder/migration/10-rust-sdk-compiler.md#example-from-the-v017-frontend-template), keep the original [`counter-account.masp` and `increment-note.masp`](https://github.com/0xMiden/frontend-template/tree/28e24f20eea1c68edd3da5ffaee79ff59f4914f9/public/packages). With that note, `noteRoot` returns `0x3c67bcabd11a734d40d036ca330e51cecb446dc2beaa1fe36fe94ca399aa58c3` in Web SDK v0.18.2, v0.19.0 and v0.19.1.
 
-To reproduce the result, use the [project template](https://github.com/0xMiden/project-template/tree/e941949b1cb244f1557ace1c58dca0dc7a898da8) and [frontend template](https://github.com/0xMiden/frontend-template/tree/28e24f20eea1c68edd3da5ffaee79ff59f4914f9) at the linked revisions in sibling directories named `project-template` and `frontend-template`.
-
-In `project-template/integration/Cargo.toml`, update these five entries in `[dependencies]`. Keep the other dependencies.
-
-```toml
-miden-client = { version = "=0.18.2", features = ["tonic"] }
-miden-client-sqlite-store = "=0.18.2"
-miden-standards = { version = "=0.18.0", features = ["testing"] }
-miden-testing = "=0.18.0"
-miden-mast-package = { version = "=0.36.2", default-features = false }
-```
-
-In [`integration/tests/counter_test.rs`](https://github.com/0xMiden/project-template/blob/e941949b1cb244f1557ace1c58dca0dc7a898da8/integration/tests/counter_test.rs), remove `build_project_in_dir` from the imports. Replace the two calls under `// Build contracts` with these reads. Cargo runs the test from the `integration` directory.
-
-```rust
-use miden_client::Deserializable;
-use miden_mast_package::Package;
-
-let dir = Path::new("../../frontend-template/public/packages");
-let contract_package = Package::read_from_bytes(&std::fs::read(dir.join("counter-account.masp"))?)?;
-let note_package = Package::read_from_bytes(&std::fs::read(dir.join("increment-note.masp"))?)?;
-```
-
-Keep the initial storage, note construction and final assertion. Run the test from `project-template` with Rust 1.99.1 installed.
-
-```sh
-cargo +1.99.1 test -p integration --test counter_test
-```
-
-Expect `test counter_test ... ok`. This checks that these two compiled packages work together. To check a source rebuild, build with your chosen guest toolchain and rerun the test against the new files.
+Use the v0.19 host dependencies above. In the [counter test](https://github.com/0xMiden/project-template/blob/e941949b1cb244f1557ace1c58dca0dc7a898da8/integration/tests/counter_test.rs), load those packages in place of the two build calls. After consuming the note and committing the next block on a v0.19 `MockChain`, the counter should still change from 0 to 1.

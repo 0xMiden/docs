@@ -12,7 +12,7 @@ Use **Testnet** to learn, build, and test with test assets. Use **Mainnet** for 
 
 ## Network availability
 
-Public Testnet requires a [v0.19 client](../migration/index.md#before-you-upgrade) to sync past the validator quorum change. For protocol 0.18, run [node 0.18.3 locally](./clients/local-node-testing.md). Node 0.18.4 implements protocol 0.19.
+Public Testnet requires a [v0.19 client](../migration/index.md#quick-upgrade) to sync past the validator quorum change. For protocol 0.18, run [node 0.18.3 locally](./clients/local-node-testing.md). Node 0.18.4 implements protocol 0.19.
 
 | | Testnet | Mainnet |
 | --- | --- | --- |

@@ -181,8 +181,9 @@ keystore paths before making transactions, especially if the previous file used
 custom paths.
 
 Regenerating this file does not migrate an older database or make state from one
-network usable on another. If the client reports `unexpected end of file` when
-opening an existing database, check the [cached RPC limits](../../migration/07-client-changes.md#native-rust-client-and-cli) on a backup copy.
+network usable on another. If the v0.18 client reports `unexpected end of file`
+when opening a v0.17 SQLite store, check the [cached RPC limits](versioned_docs/version-0.18/builder/migration/07-client-changes.md#quick-fix-for-the-sqlite-store)
+on a backup copy. The repair applies only to the old 16-byte entry.
 
 Do not use `miden client clear-config` for migration or configuration switching.
 It recursively removes the entire local `.miden/` directory, including the
