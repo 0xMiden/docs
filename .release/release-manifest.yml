@@ -1,12 +1,11 @@
-version: "0.17"
-refs: # Immutable documentation source commits, verified on 2026-10-12.
-  protocol: "673ed0c7d080d82dfdaed3d36d69ce33c894fbbb" # v0.17.1
-  node: "6f7828fcf581e08ed670ebf36e20a9026d6ab00a" # v0.17.3
-  miden-client: "a4d9bbd66bf64b42d30c13de30561dd97467540a" # rust-sdk v0.17.3
-  tutorials: "9baa774000ea75804e4b0b9f59ce67a658b5f7d2" # Merged v0.17 migration (#253)
-  miden-vm: "7d2866da412cebc97d4cc3847ba0dae812baa407" # v0.35.0, the protocol v0.17.1 VM line
-  compiler: "08883bfb6e3578ce8af2be142fc62e1140187823" # v0.11.0; contract compiler uses VM v0.33
-  guardian: "fab5f5cb2c3fecc6b9130b7a3c7eba90c5ffb512" # v0.18.0, built for Miden v0.17
-  note-transport: "9736b39d64cfb4d77bb2d777a9ad1a4f2ea3f2a5" # Retained v0.5.0-rc.2; no confirmed v0.17 release
-  bridge-portal: "5d8f327a8adea0e0d671b798145b6092f5e23d6a" # Retained developer docs #117; no confirmed v0.17 release
-next_version: null # Next release train has not been confirmed.
+version: "0.18"
+refs: # Immutable documentation source commits, verified on 2026-12-15.
+  protocol: "9be11f86a3ef514f252b0d84ec8177dcea4fd68b" # v0.18.0
+  node: "8333905604d118318eb9ec5fab7efb77f4834090" # v0.18.3, including Note Transport
+  miden-client: "502b7b79fa87a486121b86e2101aafe5e05cd02d" # rust-sdk v0.18.2
+  tutorials: "9baa774000ea75804e4b0b9f59ce67a658b5f7d2" # v0.17 (#253), archived recipes only. See .release/0.18/tutorials.
+  miden-vm: "d90c09e1226a099a9114705023097544275ac511" # v0.36.2, as locked by rust-sdk v0.18.2
+  compiler: "0efecff45604dcb04a34bf974047a9709d197590" # Merged #1497 targets protocol v0.18 and VM v0.36.3
+  guardian: "88a0f14f9f81173143a5ca52a9f3c6acb1672285" # v0.20.0, server and Rust SDK on Miden v0.18.0, TypeScript SDK on v0.17.8
+  bridge-portal: "0ccf995aa6f41255a81501fac587900a28781201" # Developer guides with SDK and wallet adapters v0.18.0 (#202)
+next_version: null # Keep the Next (unstable) label.

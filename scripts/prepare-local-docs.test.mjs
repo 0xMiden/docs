@@ -85,3 +85,15 @@ test("CLI rejects a manifest inside the repository before copying", (t) => {
   assert.match(result.stderr, /outside/i);
   assert.equal(existsSync(join(root, "docs/reference/protocol/asset.md")), false);
 });
+
+test("the offline v0.18 preview uses only Tutorials from the v0.17 archive", (t) => {
+  const { root, write } = fixture(t);
+  write("versions.json", '["0.18","0.17"]');
+  write("versioned_docs/version-0.18/reference/protocol/asset.md", "v0.18");
+  write("versioned_docs/version-0.17/builder/tutorials/recipes/rust/counter.md", "v0.17");
+  write("versioned_docs/version-0.17/builder/tools/note-transport/users.md", "old service");
+  prepareLocalDocs(root, "0.18");
+  assert.equal(readFileSync(join(root, "docs/reference/protocol/asset.md"), "utf8"), "v0.18");
+  assert.equal(readFileSync(join(root, "docs/builder/tutorials/recipes/rust/counter.md"), "utf8"), "v0.17");
+  assert.ok(!existsSync(join(root, "docs/builder/tools/note-transport/users.md")));
+});

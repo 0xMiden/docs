@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-type SupportedVersion = "current" | "0.17";
 type JsonObject = Record<string, unknown>;
 
 const ownIds = ["first-project", "account-components", "note-scripts"]
@@ -21,20 +20,20 @@ function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-function selectedVersion(value: unknown): {
-  name: SupportedVersion;
+function selectedVersion(value: unknown, expected: Set<string>): {
+  name: string;
   sidebar: unknown[];
 } | undefined {
   if (!isObject(value) || !isObject(value.version)) return undefined;
   const version = value.version;
-  if (version.version !== "current" && version.version !== "0.17") return undefined;
+  if (typeof version.version !== "string" || !expected.has(version.version)) return undefined;
   assert.ok(isObject(version.docsSidebars), `${version.version}: missing docsSidebars`);
   const sidebar = version.docsSidebars.builderSidebar;
   assert.ok(isArray(sidebar), `${version.version}: missing builderSidebar`);
   return { name: version.version, sidebar };
 }
 
-function categoryItems(items: unknown[], label: string, version: SupportedVersion): unknown[] {
+function categoryItems(items: unknown[], label: string, version: string): unknown[] {
   const category = items.find((item) =>
     isObject(item) && item.type === "category" && item.label === label,
   );
@@ -43,7 +42,7 @@ function categoryItems(items: unknown[], label: string, version: SupportedVersio
   return category.items;
 }
 
-function checkSidebar(sidebar: unknown[], version: SupportedVersion): void {
+function checkSidebar(sidebar: unknown[], version: string): void {
   const smartContracts = categoryItems(sidebar, "Smart Contracts", version);
   const masm = categoryItems(smartContracts, "MASM", version);
   const children = masm.map((item) => {
@@ -57,36 +56,45 @@ function checkSidebar(sidebar: unknown[], version: SupportedVersion): void {
   assert.ok(!children.includes(indexId), "Duplicate index child");
 }
 
-function checkPagination(indexDocs: unknown[], version: SupportedVersion): void {
-  const directory = version === "current" ? "docs" : "versioned_docs/version-0.17";
+function checkPagination(indexDocs: unknown[], version: string, stable: string): void {
+  const directory = version === "current" ? "docs" : `versioned_docs/version-${version}`;
   const source = `@site/${directory}/${indexId}.md`;
   const index = indexDocs.find((doc) => isObject(doc) && doc.source === source);
   assert.ok(isObject(index), `${version}: missing MASM index metadata`);
   assert.ok(isObject(index.next), `${version}: missing MASM index Next link`);
-  const prefix = version === "current" ? "/next" : "";
+  const prefix = version === "current" ? "/next" : version === stable ? "" : `/${version}`;
   assert.equal(index.next.permalink, `${prefix}/builder/smart-contracts/masm/first-project`);
 }
 
 export function checkNavigation(root: string): void {
+  const versions = readJson(resolve(root, "versions.json"));
+  assert.ok(isArray(versions) && versions.every((name) => typeof name === "string"), "Invalid versions.json");
+  const stable = versions[0];
+  // The three MASM guides first shipped in v0.17. Versions are newest first.
+  const firstRelease = versions.indexOf("0.17");
+  assert.ok(stable && firstRelease !== -1, "Missing v0.17 in versions.json");
+  const expected = new Set(["current", ...versions.slice(0, firstRelease + 1)]);
   const metadata = resolve(root, ".docusaurus/docusaurus-plugin-content-docs/default");
   const indexDocs = readdirSync(metadata)
     .filter((file) => file.includes("masm-index-") && file.endsWith(".json"))
     .map((file) => readJson(resolve(metadata, file)));
-  const checked = new Set<SupportedVersion>();
+  const checked = new Set<string>();
   for (const filename of readdirSync(resolve(metadata, "p"))) {
     if (!filename.endsWith(".json")) continue;
-    const version = selectedVersion(readJson(resolve(metadata, "p", filename)));
+    const version = selectedVersion(readJson(resolve(metadata, "p", filename)), expected);
     if (!version) continue;
     assert.ok(!checked.has(version.name), `Duplicate version metadata: ${version.name}`);
     checkSidebar(version.sidebar, version.name);
-    checkPagination(indexDocs, version.name);
+    checkPagination(indexDocs, version.name, stable);
     checked.add(version.name);
   }
-  assert.equal(checked.size, 2, "Build current and v0.17 docs before checking navigation");
+  for (const name of expected) {
+    assert.ok(checked.has(name), `Missing version metadata: ${name}`);
+  }
 }
 
 if (require.main === module) {
   const root = resolve(__dirname, "../..");
   checkNavigation(root);
-  console.log("Checked current/v0.17 MASM order, unique index, and landing-page pagination");
+  console.log("Checked MASM order, unique index, and landing-page pagination for Next and releases since v0.17");
 }

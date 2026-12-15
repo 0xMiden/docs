@@ -39,13 +39,21 @@ export function prepareLocalDocs(root, snapshot) {
   }
   const source = join(root, "versioned_docs", `version-${snapshot}`);
   if (!existsSync(source)) throw new Error(`Snapshot directory is missing: ${source}`);
+  const inputs = new Map(walk(source).map((path) => [path, source]));
+  // Next's sidebar still needs the full Tutorials tree in an offline preview.
+  // The v0.18 snapshot contains only its indexes and local guides.
+  if (snapshot === "0.18") {
+    const archive = join(root, "versioned_docs", "version-0.17");
+    const tutorials = "builder/tutorials/";
+    for (const path of walk(join(archive, tutorials), tutorials)) inputs.set(path, archive);
+  }
   const files = [];
-  for (const path of walk(source)) {
+  for (const [path, directory] of inputs) {
     if (authoredFiles.has(path) || !(upstreamFiles.has(path) || upstreamDirectories.some((dir) => path.startsWith(dir)))) continue;
     const target = join(root, "docs", path);
     if (existsSync(target)) continue;
     mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(join(source, path), target, constants.COPYFILE_EXCL);
+    copyFileSync(join(directory, path), target, constants.COPYFILE_EXCL);
     files.push({ path: `docs/${path}`, sha256: createHash("sha256").update(readFileSync(target)).digest("hex") });
   }
   return { snapshot, files };
@@ -81,7 +89,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     }
     const manifest = prepareLocalDocs(root, options["--snapshot"] || "");
     if (manifestPath) writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { flag: "wx" });
-    console.log(`Prepared ${manifest.files.length} missing inputs from snapshot ${manifest.snapshot}; existing files preserved.`);
+    const tutorials = manifest.snapshot === "0.18" ? " with v0.17 Tutorials for Next" : "";
+    console.log(`Prepared ${manifest.files.length} missing inputs from snapshot ${manifest.snapshot}${tutorials}; existing files preserved.`);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

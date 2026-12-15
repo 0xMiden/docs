@@ -121,10 +121,10 @@ function versionMetadata(version: string, children: readonly unknown[] = guideId
 
 function navigationFixture(context: TestContext): string {
   const root = temporaryRoot(context);
-  for (const version of ["current", "0.17"]) {
+  write(root, "versions.json", JSON.stringify(["0.18", "0.17", "0.16"]));
+  for (const [version, prefix] of Object.entries({ current: "/next", "0.18": "", "0.17": "/0.17" })) {
     write(root, `${metadataDirectory}/p/${version}.json`, JSON.stringify(versionMetadata(version)));
-    const directory = version === "current" ? "docs" : "versioned_docs/version-0.17";
-    const prefix = version === "current" ? "/next" : "";
+    const directory = version === "current" ? "docs" : `versioned_docs/version-${version}`;
     write(root, `${metadataDirectory}/masm-index-${version}.json`, JSON.stringify({
       source: `@site/${directory}/${pageDirectory}/index.md`,
       next: { permalink: `${prefix}/${pageDirectory}/first-project` },
@@ -144,7 +144,7 @@ test("navigation accepts the ordered guides followed by the merged transaction g
   assert.doesNotThrow(() => checkNavigation(root));
 });
 
-test("navigation ignores archived versions", (context) => {
+test("navigation ignores releases before the MASM guides were added", (context) => {
   const root = navigationFixture(context);
   write(root, `${metadataDirectory}/p/archive.json`, JSON.stringify({ version: { version: "0.16" } }));
   assert.doesNotThrow(() => checkNavigation(root));
@@ -177,10 +177,32 @@ test("landing-page Next must point to the first guide", (context) => {
   assert.throws(() => checkNavigation(root), /first-project/);
 });
 
-test("both supported versions must have generated metadata", (context) => {
+for (const version of ["current", "0.18", "0.17"]) {
+  test(`navigation requires metadata for ${version}`, (context) => {
+    const root = navigationFixture(context);
+    rmSync(resolve(root, `${metadataDirectory}/p/${version}.json`));
+    assert.throws(() => checkNavigation(root), /Missing version metadata/);
+  });
+}
+
+test("the root guide follows the first entry in versions.json", (context) => {
   const root = navigationFixture(context);
-  rmSync(resolve(root, `${metadataDirectory}/p/0.17.json`));
-  assert.throws(() => checkNavigation(root), /Build current and v0.17 docs/);
+  write(root, "versions.json", JSON.stringify(["0.17", "0.16"]));
+  rmSync(resolve(root, `${metadataDirectory}/p/0.18.json`));
+  write(root, `${metadataDirectory}/masm-index-0.17.json`, JSON.stringify({
+    source: `@site/versioned_docs/version-0.17/${pageDirectory}/index.md`,
+    next: { permalink: `/${pageDirectory}/first-project` },
+  }));
+  assert.doesNotThrow(() => checkNavigation(root));
+});
+
+test("archived MASM pagination cannot point to the stable guide", (context) => {
+  const root = navigationFixture(context);
+  write(root, `${metadataDirectory}/masm-index-0.17.json`, JSON.stringify({
+    source: `@site/versioned_docs/version-0.17/${pageDirectory}/index.md`,
+    next: { permalink: `/${pageDirectory}/first-project` },
+  }));
+  assert.throws(() => checkNavigation(root), /0\.17\/builder/);
 });
 
 test("a duplicate version cannot stand in for the missing other version", (context) => {

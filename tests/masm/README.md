@@ -31,10 +31,10 @@ The site's TypeScript compiler emits the checks into the ignored `.cache/masm-ch
 
 The three guide checkers also verify the SHA-256 hashes of the v0.17 pages. To run the v0.17 examples, use the fixtures at [cf0711d](https://github.com/0xMiden/docs/commit/cf0711dec48650f6482182916df997a2f31aa522).
 
-When changing MASM navigation, the landing page, sidebars, or Docusaurus configuration, also build the site and check the generated sidebar order and landing-page pagination in current and v0.17:
+When changing MASM navigation, the landing page, sidebars, or Docusaurus configuration, also build the site and check the generated sidebar order and landing-page pagination in Next and every release since v0.17:
 
 ```bash
-npm run prepare:docs -- --snapshot 0.17
+npm run prepare:docs -- --snapshot 0.18
 npm run build
 npm run check:masm-navigation
 ```

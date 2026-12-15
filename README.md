@@ -9,12 +9,14 @@ deployment workflow fills current upstream sections from its configured source
 refs before building. A bare checkout is therefore missing inputs required by
 the current sidebar.
 
-For a reproducible local check of authored changes against stable 0.17, use the
-checked-in snapshot to fill only absent upstream inputs:
+For a reproducible local check against stable 0.18, fill missing upstream
+inputs from the checked-in snapshot. For this offline preview only, the
+helper takes Tutorials from v0.17 because the Next sidebar still lists the
+individual recipes and Miden Bank chapters archived in that version.
 
 ```bash
 npm ci
-npm run prepare:docs -- --snapshot 0.17 --manifest ../local-docs-inputs.json
+npm run prepare:docs -- --snapshot 0.18 --manifest ../local-docs-inputs.json
 npm run typecheck
 NODE_OPTIONS=--max-old-space-size=16384 npm run build
 ```
