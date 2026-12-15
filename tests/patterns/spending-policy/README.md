@@ -15,10 +15,10 @@ cargo +1.98.1 test --locked --manifest-path tests/patterns/spending-policy/Cargo
 python3 tests/patterns/spending-policy/check-docs.py
 ```
 
-Pins: protocol, standards, testing and transaction executor 0.17.1; processor/VM
-0.35.0. The lockfile records the full dependency graph. The account's code exports
-the guarded send, note creation and asset receipt; it excludes BasicWallet's
-unrestricted send and generic storage/code setters.
+The fixture pins protocol, standards, testing and transaction executor to 0.18.0
+and the processor to 0.36.2. The lockfile records the full dependency graph.
+The account's code exports the guarded send, note creation and asset receipt.
+It excludes BasicWallet's unrestricted send and generic storage/code setters.
 
 The 11 transaction tests cover below/exact/above allowance, u32 max and above,
 zero amount/allowance, cumulative calls and committed transactions, refill without

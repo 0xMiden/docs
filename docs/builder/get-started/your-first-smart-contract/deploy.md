@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: Deploy Your Contract
-description: Learn about the integration folder and deploy your counter contract to the Miden testnet.
+description: Learn about the integration folder and deploy your counter contract to a local Miden network.
 ---
 
 # Deploy Your Contract
@@ -51,7 +51,7 @@ Each binary is designed to handle a specific task.
 
 All testing logic for your smart contracts lives here:
 
-- **Integration Tests**: End-to-end tests that verify contract behavior on Testnet
+- **Integration Tests**: End-to-end tests that verify contract behavior on a running node
 - **Mockchain Tests**: Local testing using Miden's testing framework
 
 This separation ensures your contract logic in `contracts/` remains clean and focused while all interaction complexity is managed in the integration layer.
@@ -62,7 +62,7 @@ Let's examine the `increment_count.rs` script located at `integration/src/bin/in
 
 The script performs these key operations:
 
-1. **Sets up a Miden client** connected to the testnet
+1. **Sets up a Miden client** connected to the local node
 2. **Builds both contract packages** (counter account and increment note)
 3. **Creates the counter account** with initial storage configuration
 4. **Creates a sender account** for publishing notes
@@ -71,7 +71,7 @@ The script performs these key operations:
 
 ### Running the Script
 
-Before running the generated script on a v0.17 network, add `.with_component(BasicWallet)` to the `AccountBuilder` in `create_account_from_package()` in `integration/src/helpers.rs`; the helper already imports `BasicWallet`. This lets the counter receive the native fee tokens it needs. Add the shared [native-fee funding helper](../notes#bootstrap-native-fee-funding) to `integration/src/funding.rs` and export it from `integration/src/lib.rs`. In `increment_count.rs`, import it and add these calls immediately after creating `sender_account`, before building or publishing the increment note:
+In `integration/src/helpers.rs`, use `Endpoint::localhost()` in `setup_client()`. Add `.with_component(BasicWallet)` to the `AccountBuilder` in `create_account_from_package()`. The helper already imports `BasicWallet`. This lets the counter receive the native fee tokens it needs. Add the shared [native-fee funding helper](../notes#bootstrap-native-fee-funding) to `integration/src/funding.rs` and export it from `integration/src/lib.rs`. In `increment_count.rs`, import it and add these calls immediately after creating `sender_account`, before building or publishing the increment note:
 
 ```rust
 use integration::funding::fund_account;
@@ -81,12 +81,13 @@ fund_account(&mut client, sender_account.id()).await?;
 fund_account(&mut client, counter_account.id()).await?;
 ```
 
-Keep the script running while you follow its registration and funding prompts. Both accounts need native fee tokens for their transactions.
+Keep the script running while you follow its funding prompts. Both accounts need native fee tokens for their transactions.
 
-From the workspace root, run the increment script:
+From the workspace root, set `MIDENUP_HOME` so the generated helper invokes `miden build`, then run the increment script:
 
 ```bash title=">_ Terminal"
 cd integration
+export MIDENUP_HOME="$(midenup show home)"
 cargo run --bin increment_count --release
 ```
 
@@ -104,7 +105,7 @@ Consume transaction ID: "0xa1aa7971e146710df74a674b7e99d1968bec8d2db1c4da6077a7e
 
 </details>
 
-Congratulations, you have successfully deployed the Counter Contract to the Miden Testnet, and incremented its count by one! You can verify your transaction on [MidenScan](https://testnet.midenscan.com) by searching for your transaction ID.
+Wait for both transactions to commit on the local network before checking the updated count.
 
 ### What Happens During Execution
 
@@ -137,7 +138,7 @@ let ClientSetup { mut client, keystore } = setup_client().await?;
 let sync_summary = client.sync_state().await?;
 ```
 
-This establishes a connection to the Miden testnet and synchronizes with the latest network state.
+This establishes a connection to the local node and synchronizes with the latest network state.
 
 ### Building Contracts from Source
 

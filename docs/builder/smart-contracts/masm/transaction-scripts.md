@@ -12,7 +12,7 @@ This example sets an expiry delta from a four-element argument word. It accepts 
 
 ## Run the example
 
-You need Git and Rust **1.98.1**. The example pins `miden-protocol`, `miden-standards`, `miden-testing`, and `miden-tx` to **0.17.1**, with VM **0.35.0** dependencies recorded in `Cargo.lock`.
+You need Git and Rust **1.98.1**. The example pins `miden-protocol`, `miden-standards`, `miden-testing`, and `miden-tx` to **0.18.0**, with VM **0.36.2** dependencies recorded in `Cargo.lock`.
 
 ```bash
 git clone https://github.com/0xMiden/docs.git
@@ -38,7 +38,7 @@ pub proc main
 end
 ```
 
-`@transaction_script` marks the single exported entrypoint. In v0.17, compile this as a library script with `CodeBuilder::compile_tx_script`; the `begin … end` entrypoint used by standalone VM programs is a different format.
+`@transaction_script` marks the single exported entrypoint. Compile this as a library script with `CodeBuilder::compile_tx_script`; the `begin … end` entrypoint used by standalone VM programs is a different format.
 
 The kernel places `TX_SCRIPT_ARGS` on the operand stack. Here `Word::from([10u32, 0, 0, 0])` gives `[10, 0, 0, 0]`, with the top of the stack on the left. The script consumes the delta and drops the three unused elements. `u32assert` validates the integer representation before the range checks.
 

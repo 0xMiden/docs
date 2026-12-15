@@ -229,12 +229,14 @@ Result (`TransactionHistoryResult`):
 }
 ```
 
-In 0.17.0, `TransactionFilter` supports `all()`, `ids(...)`, and `uncommitted()`, but no account filter. Filter the returned records locally using `record.accountId().toString()` and a canonical hex account ID:
+To filter by account, pass its canonical hex ID to `TransactionFilter.query`:
 
 ```ts
-const accountRecords = records.filter(
-  (record) => record.accountId().toString() === accountIdHex,
-);
+import { TransactionFilter } from "@miden-sdk/miden-sdk";
+
+const { records } = useTransactionHistory({
+  filter: TransactionFilter.query(accountIdHex),
+});
 ```
 
 ## `useSyncState`

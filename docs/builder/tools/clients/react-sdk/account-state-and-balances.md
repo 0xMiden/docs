@@ -22,7 +22,7 @@ The important boundary is:
 - **`useExecuteProgram()`** runs locally and does not prove, submit, or change state.
 
 For the full package README and source-level examples, see
-[`web-sdk/packages/react-sdk/README.md`](https://github.com/0xMiden/web-sdk/blob/v0.17.0/packages/react-sdk/README.md).
+[`web-sdk/packages/react-sdk/README.md`](https://github.com/0xMiden/web-sdk/blob/v0.18.2/packages/react-sdk/README.md).
 
 ## Provider setup
 
@@ -35,9 +35,9 @@ export function App() {
   return (
     <MidenProvider
       config={{
-        rpcUrl: "testnet",
-        prover: "testnet",
-        noteTransportUrl: "https://transport.miden.io",
+        rpcUrl: "http://rpc.localhost",
+        prover: "local",
+        noteTransportUrl: "http://ntl.localhost", // requires the note-transport profile
         autoSyncInterval: 15_000,
       }}
       loadingComponent={<p>Loading Miden...</p>}

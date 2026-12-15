@@ -29,7 +29,7 @@ Before creating or funding an account, [choose your network](../tools/network.md
     Install the Miden toolchain with `midenup`.
   </Card>
   <Card title="CLI basics" href="./setup/cli-basics" eyebrow="2. CLI">
-    Essential Miden CLI commands — create a wallet and mint your first tokens.
+    Essential Miden CLI commands — create and fund your wallet.
   </Card>
   <Card title="Accounts" href="./accounts" eyebrow="3. Programmatic">
     Create and manage Miden accounts programmatically in Rust and TypeScript.

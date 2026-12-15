@@ -12,7 +12,7 @@ Notes are the primary mechanism for transferring assets and data between account
 ```typescript
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 // All input notes
 const all = await client.notes.list();
@@ -77,7 +77,7 @@ Returns input notes consumable by the specified account at the last synced block
 ```typescript
 import { MidenClient, NoteExportFormat } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 // Import from a previously exported NoteFile
 const importedRef = await client.notes.import(noteFile);
@@ -103,7 +103,7 @@ const details = await client.notes.export("0xnote...", { format: NoteExportForma
 
 Private note details can be delivered through the Miden note transport service. The sender must relay the note after creating it; setting `type: "private"` alone does not deliver the details.
 
-The standard v0.17 client transport path sends note details in plaintext; end-to-end encryption is not implemented in that path. Private onchain visibility does not hide these details from the transport service.
+The standard client transport path sends note details in plaintext; end-to-end encryption is not implemented in that path. Private onchain visibility does not hide these details from the transport service.
 
 ```typescript
 // Relay an arbitrary private note. You can also pass an input note ID or
@@ -127,23 +127,24 @@ await client.notes.sendPrivateOutput({
 // On the client that tracks the recipient, fetch incrementally from the
 // stored transport cursor.
 await recipientClient.notes.fetchPrivate();
+await recipientClient.syncChain(); // Resolve the note IDs and inclusion proofs.
 
 // Now inspect the inbox
 const notes = await recipientClient.notes.list();
 console.log(`Tracked ${notes.length} notes`);
 ```
 
-`sendPrivate()` requires an inclusion proof that the transport verifies; the recipient scans from the block it names. `sendPrivateOutput()` reads that proof from the stored output note and throws until the client has synced past its commitment. Newly tracked tags are backfilled by `client.sync()`; `fetchPrivate({ mode: "all" })` is no longer available.
+`sendPrivate()` requires an inclusion proof that the transport verifies; the recipient scans from the block it names. `sendPrivateOutput()` reads that proof from the stored output note and throws until the client has synced past its commitment. The client pages through notes up to the first page’s `sync_to` and saves its cursor. It backfills only newly tracked tags.
 
-You need a note transport endpoint configured on the client — set `noteTransportUrl` in `ClientOptions`, or use a network factory (`createTestnet`, `createDevnet`) that preconfigures it.
+You need a note transport endpoint configured on the client — set `noteTransportUrl` in `ClientOptions`, or use a network factory (`createMainnet`, `createTestnet`, `createDevnet`) that preconfigures it.
 
 ## Tags
 
 Tags are `u32` values that the sync process uses as a fuzzy filter to decide which notes to pull for your client. They come from three sources:
 
-1. **Account tags** — auto-registered for every account the client tracks.
+1. **Account tags** — registered for accounts you control. `client.accounts.importWatched()` skips this subscription.
 2. **Note tags** — auto-registered for notes the client expects.
-3. **User tags** — manually added via `client.tags.add()`.
+3. **User tags** — manually added via `client.tags.add()`. Matching notes are retained even if none of your accounts can consume them.
 
 ```typescript
 await client.tags.add(12345);

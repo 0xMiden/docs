@@ -14,7 +14,7 @@ By the end of this tutorial, you will have:
 
 - **Set up a Miden project** with the proper workspace structure
 - **Written and understood** a counter smart contract and increment note
-- **Deployed your contract** to the Miden testnet using integration scripts
+- **Deployed your contract** to a local Miden network using integration scripts
 - **Mastered the fundamentals** of Miden's account-based smart contract model
 
 This guide focuses on practical, hands-on learning. You'll work with real code and deploy to a live network, giving you everything needed to start building on Miden.
@@ -63,7 +63,7 @@ If you get stuck during this tutorial:
 This tutorial is divided into focused sections:
 
 1. **[Create Your Project](./create)** - Set up your workspace and understand the counter contract code
-2. **[Deploy Your Contract](./deploy)** - Learn the integration folder and deploy to testnet
+2. **[Deploy Your Contract](./deploy)** - Learn the integration folder and deploy to the local network
 3. **[Test Your Contract](./test)** - Learn how to effectively test your contracts
 
 Each section builds on the previous one, so we recommend following them in order.

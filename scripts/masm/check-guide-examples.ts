@@ -1,23 +1,29 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 interface GuideSpec {
   project: string;
   files: readonly string[];
+  v017Sha256: string;
 }
 
+// The v0.17 pages were verified against their own fixtures at cf0711d.
 export const guideSpecs: readonly GuideSpec[] = [
   {
     project: "first-project",
+    v017Sha256: "9c8aa505bdb7c51b032726958b66d67b38879966327593fce170deb63c5e6a17",
     files: ["Cargo.toml", "rust-toolchain.toml", "src/area.masm", "src/main.rs"],
   },
   {
     project: "account-components",
+    v017Sha256: "4a286342bc8302769b1a397395ddcb45271083330a643dc172583d0c895914d0",
     files: ["Cargo.toml", "rust-toolchain.toml", "masm/settings.masm", "masm/update.masm", "src/main.rs"],
   },
   {
     project: "note-scripts",
+    v017Sha256: "a0305b7dc3e2dba7ad9a4eae48793004ff232fb4cc21b50174c36c025b74b174",
     files: ["Cargo.toml", "rust-toolchain.toml", "masm/set-value.masm", "src/main.rs"],
   },
 ];
@@ -34,11 +40,15 @@ function presentedSource(root: string, project: string, filename: string): strin
 
 export function checkGuideExamples(root: string): number {
   let checked = 0;
-  for (const { project, files } of guideSpecs) {
+  for (const { project, files, v017Sha256 } of guideSpecs) {
     const page = `builder/smart-contracts/masm/${project}.md`;
     const current = readFileSync(resolve(root, "docs", page), "utf8");
     const versioned = readFileSync(resolve(root, "versioned_docs/version-0.17", page), "utf8");
-    assert.equal(current, versioned, `${project}: current and v0.17 guides differ`);
+    assert.equal(
+      createHash("sha256").update(versioned).digest("hex"),
+      v017Sha256,
+      `${project}: v0.17 guide changed`,
+    );
 
     const filenames: string[] = [];
     const sourceFences = /```(?:rust|masm|toml)([^\n]*)\n([\s\S]*?)\n```/g;
@@ -70,5 +80,5 @@ export function checkGuideExamples(root: string): number {
 if (require.main === module) {
   const root = resolve(__dirname, "../..");
   const checked = checkGuideExamples(root);
-  console.log(`Checked ${checked} code blocks and three current/v0.17 guide mirrors`);
+  console.log(`Checked ${checked} current code blocks and three v0.17 guides`);
 }

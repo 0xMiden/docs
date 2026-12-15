@@ -16,6 +16,7 @@ Complete the toolchain setup in [Your first MASM project](./first-project.md), t
 
 ```bash
 git clone https://github.com/0xMiden/docs.git
+git -C docs switch --detach cf0711dec48650f6482182916df997a2f31aa522
 cd docs/tests/masm/note-scripts
 cargo run --locked
 cargo test --locked

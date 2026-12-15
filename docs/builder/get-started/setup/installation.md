@@ -85,7 +85,7 @@ v22.x.x  # or higher
 
 **Install midenup**
 
-The Miden toolchain installer makes it easy to manage Miden components:
+Use midenup 1.3.0 or later to read the [channel manifest](https://0xmiden.github.io/midenup/v3/manifest.json).
 
 ```bash title=">_ Terminal"
 cargo install midenup
@@ -121,10 +121,12 @@ which miden
 
 **Install Miden Toolchain**
 
-Install the public testnet toolchain and make it the default:
+Install the toolchain and make it the default. The examples use a [local network](../../tools/clients/local-node-testing.md) with Docker Compose 2.34.0 or newer. For public Testnet, check [client compatibility](../../tools/network.md#network-availability) first.
 
 ```bash title=">_ Terminal"
-midenup install testnet && midenup override testnet
+midenup install 0.18.0 --component node
+midenup override 0.18.0
+miden node up
 ```
 
 ### Verify Installation
@@ -133,17 +135,15 @@ Check that everything is working correctly:
 
 ```bash title=">_ Terminal"
 midenup show active-toolchain
-miden client --help
+miden client --version
 ```
 
 <details>
 <summary>Expected output</summary>
 
 ```text
-testnet
-CLI actions
-Usage: miden client <COMMAND>
-...
+0.18.0
+miden-client 0.18.2
 ```
 
 </details>
@@ -181,11 +181,8 @@ keystore paths before making transactions, especially if the previous file used
 custom paths.
 
 Regenerating this file does not migrate an older database or make state from one
-network usable on another. The [v0.17 Rust SDK release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.17.0)
-requires a new client database. Account and note export files now use Protobuf,
-so files exported by v0.16 cannot be decoded by the v0.17 client. Keep a backup
-of the old store and keystore while setting up the new client state, and rebuild
-your `.masp` packages with the matching toolchain.
+network usable on another. If the client reports `unexpected end of file` when
+opening an existing database, check the [cached RPC limits](../../migration/07-client-changes.md#native-rust-client-and-cli) on a backup copy.
 
 Do not use `miden client clear-config` for migration or configuration switching.
 It recursively removes the entire local `.miden/` directory, including the
@@ -200,12 +197,26 @@ The Quick Start guides let you follow along in either Rust or TypeScript. Scaffo
 
 ### Rust Project
 
+The [Rust compiler](../../migration/10-rust-sdk-compiler.md) and guest SDK use a separate toolchain. Use the compiler channel to create the project. The generated `miden-toolchain.toml` selects it for `miden build`.
+
 ```bash title=">_ Terminal"
-miden new my-test-project
+midenup install 0.17.0
+miden +0.17.0 new my-test-project
 cd my-test-project
 ```
 
 If successful, you'll see a new directory with Miden project files. The generated `rust-toolchain.toml` selects the Rust toolchain and components required by the project.
+
+In `integration/Cargo.toml`, replace the five Miden entries under `[dependencies]` and add `hex` for reading funding notes. Keep the other dependencies in this file unchanged.
+
+```toml title="integration/Cargo.toml"
+miden-client = { version = "0.18.2", features = ["tonic"] }
+miden-client-sqlite-store = "0.18.2"
+miden-standards = { version = "0.18", features = ["testing"] }
+miden-testing = "0.18"
+miden-mast-package = { version = "0.36", default-features = false }
+hex = "0.4"
+```
 
 For each Rust code example in the following pages, add a new binary under
 `integration/src/bin/` and run it with `cargo run --bin <name> --release`.
@@ -215,9 +226,30 @@ For each Rust code example in the following pages, add a new binary under
 The TypeScript examples use the [`@miden-sdk/miden-sdk`](https://www.npmjs.com/package/@miden-sdk/miden-sdk) package and its `MidenClient` API. The SDK ships WebAssembly that runs in the browser, so the simplest runnable setup is a minimal Vite project:
 
 ```bash title=">_ Terminal"
-npm create vite@latest miden-app -- --template vanilla-ts
+npm create vite@6 miden-app -- --template vanilla-ts
 cd miden-app
-npm install @miden-sdk/miden-sdk@0.17.1
+npm install @miden-sdk/miden-sdk@0.18.2
+```
+
+The Miden plugin supports Vite 5 and 6. Install it to load the SDK's WebAssembly and worker files.
+
+```bash title=">_ Terminal"
+npm install -D @miden-sdk/vite-plugin@0.18.2
+# or
+yarn add -D @miden-sdk/vite-plugin@0.18.2
+# or
+pnpm add -D @miden-sdk/vite-plugin@0.18.2
+```
+
+The transaction examples use the multithreaded SDK (`/mt`) to speed up proving in the browser. Enable cross-origin isolation for its workers.
+
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import { midenVitePlugin } from "@miden-sdk/vite-plugin";
+
+export default defineConfig({
+    plugins: [midenVitePlugin({ crossOriginIsolation: true })],
+});
 ```
 
 Open `src/main.ts` and replace its contents with a simple entry point that calls your demo:

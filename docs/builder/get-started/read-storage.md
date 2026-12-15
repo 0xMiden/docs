@@ -30,19 +30,18 @@ To run the code examples in this guide, you'll need to set up a development envi
 
 ## Reading from a Public Smart Contract
 
-Let's read a public counter contract already deployed on the Miden testnet. The examples below include its account ID, so you can query its storage without deploying a contract. This counter stores its value in a named storage map slot.
+The local network's USDCx faucet is a public account. Read its token configuration without deploying a contract. The network's protocol configuration identifies the faucet, so the example works with a fresh genesis.
 
-### Reading the Count of a Counter contract
+### Reading the token decimals
 
-Run `cargo run --bin read-count` for Rust, or call `demo()` for TypeScript.
+Run `cargo run --bin read-decimals` for Rust, or call `demo()` for TypeScript.
 
-```rust title="integration/src/bin/read-count.rs"
+```rust title="integration/src/bin/read-decimals.rs"
 use miden_client::{
-    account::{Account, AccountId, StorageMapKey, StorageSlotName},
+    account::component::FungibleFaucet,
     builder::ClientBuilder,
     keystore::FilesystemKeyStore,
     rpc::Endpoint,
-    Felt, Word,
 };
 use miden_client_sqlite_store::ClientBuilderSqliteExt;
 use std::sync::Arc;
@@ -50,7 +49,7 @@ use std::sync::Arc;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialize RPC connection
-    let endpoint = Endpoint::testnet();
+    let endpoint = Endpoint::localhost();
     let timeout_ms = 10_000;
 
     // Initialize keystore
@@ -60,7 +59,7 @@ async fn main() -> anyhow::Result<()> {
 
     let store_path = std::path::PathBuf::from("./store.sqlite3");
 
-    // Initialize client to connect with the Miden Testnet.
+    // Connect to the local node.
     // NOTE: The client is our entry point to the Miden network.
     // All interactions with the network go through the client.
     let mut client = ClientBuilder::new()
@@ -72,61 +71,34 @@ async fn main() -> anyhow::Result<()> {
 
     client.sync_state().await?;
 
-    //------------------------------------------------------------
-    // READ PUBLIC STATE OF THE COUNTER ACCOUNT
-    //------------------------------------------------------------
+    let header = client.get_latest_block_header().await?;
+    let config = client.get_protocol_config(header.protocol_config_commitment()).await?;
+    let faucet_id = config.fee_asset_id().faucet_id();
+    client.import_account_by_id(faucet_id).await?;
 
-    // A counter contract deployed on the Miden testnet. It is a public fixture and
-    // may need updating after a new release.
-    let counter_account_id = AccountId::from_hex("0x78ccf49bd142f8917edf7743e3e718")?;
-
-    client.import_account_by_id(counter_account_id).await?;
-
-    let counter_account: Account = client
-        .get_account(counter_account_id)
+    let faucet = client
+        .get_account(faucet_id)
         .await?
-        .ok_or_else(|| anyhow::anyhow!("Account not found"))?
-        .try_into()?;
-
-    // Read the count using the contract's storage slot name and map key.
-    let slot_name = StorageSlotName::new("counter_account::counter_contract::count_map")?;
-    let counter_key = Word::new([Felt::ZERO, Felt::ZERO, Felt::ZERO, Felt::ONE]);
-    let count = counter_account
-        .storage()
-        .get_map_item(
-            &slot_name,
-            StorageMapKey::new(counter_key),
-        )?;
-
-    println!("Count: {}", count[0].as_canonical_u64());
+        .ok_or_else(|| anyhow::anyhow!("Account not found"))?;
+    let token_config = faucet.storage().get_item(FungibleFaucet::token_config_slot())?;
+    println!("Decimals: {}", token_config[2].as_canonical_u64());
 
     Ok(())
 }
 ```
 
 ```typescript title="src/demo.ts"
-import { MidenClient, Word } from "@miden-sdk/miden-sdk";
+import { MidenClient } from "@miden-sdk/miden-sdk";
 
 export async function demo() {
-    // Initialize client to connect with the Miden Testnet.
-    const client = await MidenClient.createTestnet();
+    // Connect to the local node.
+    const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
-    // A counter contract deployed on the Miden testnet. It is a public fixture and
-    // may need updating after a new release.
-    const counterAccountId = "0x78ccf49bd142f8917edf7743e3e718";
-
-    // Fetch the counter account (imports it into the local store if needed).
-    const counter = await client.accounts.getOrImport(counterAccountId);
-
-    // Get the count from the counter account by querying its storage map
-    // using the named storage slot and counter key.
-    const slotName = "counter_account::counter_contract::count_map";
-    const counterKey = new Word(BigUint64Array.from([0n, 0n, 0n, 1n]));
-    const count = counter.storage().getMapItem(slotName, counterKey);
-
-    // The count value is a WORD (array of 4 u64 values).
-    // The counter number is the first element.
-    console.log("Count:", Number(count?.toU64s()[0]));
+    const faucet = await client.accounts.getOrImport(await client.feeFaucetId());
+    const slot = "miden::standards::faucets::fungible::token_config";
+    const config = faucet.storage().getItem(slot);
+    if (!config) throw new Error("Token configuration not found");
+    console.log("Decimals:", Number(config.toU64s()[2]));
 }
 ```
 
@@ -134,10 +106,12 @@ export async function demo() {
 <summary>Expected output</summary>
 
 ```text
-Count: 1
+Decimals: 6
 ```
 
 </details>
+
+The four elements of `token_config` are the current supply, maximum supply, decimals and token symbol. For a storage map, see how the [counter test](./your-first-smart-contract/test#6-verifying-the-results) reads a value by key.
 
 ## Reading Account Token Balances
 
@@ -170,7 +144,7 @@ use integration::funding::fund_account;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialize RPC connection
-    let endpoint = Endpoint::testnet();
+    let endpoint = Endpoint::localhost();
     let timeout_ms = 10_000;
 
     // Initialize keystore
@@ -180,7 +154,7 @@ async fn main() -> anyhow::Result<()> {
 
     let store_path = std::path::PathBuf::from("./store.sqlite3");
 
-    // Initialize client to connect with the Miden Testnet.
+    // Connect to the local node.
     // NOTE: The client is our entry point to the Miden network.
     // All interactions with the network go through the client.
     let mut client = ClientBuilder::new()
@@ -329,12 +303,12 @@ async fn main() -> anyhow::Result<()> {
 ```
 
 ```typescript title="src/demo.ts"
-import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk";
+import { FaucetType, MidenClient } from "@miden-sdk/miden-sdk/mt";
 import { fundAccount } from "./funding";
 
 export async function demo() {
-    // Initialize client to connect with the Miden Testnet.
-    const client = await MidenClient.createTestnet();
+    // Connect to the local node.
+    const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
     // Create Alice's account and a faucet.
     const alice = await client.accounts.create({
@@ -343,7 +317,7 @@ export async function demo() {
     console.log("Alice's account ID:", alice.id().toString());
 
     const decimals = 8;
-    const maxSupply = 10_000_000n * 10n ** BigInt(decimals);
+    const maxSupply = 1_000_000n;
     const faucet = await client.accounts.create({
         type: FaucetType.FungibleFaucet,
         symbol: "TEST",
@@ -389,8 +363,8 @@ export async function demo() {
 <summary>Expected output</summary>
 
 ```text
-Alice's account ID: 0x5b2840a923dedc102ea67e0c1eba3c
-Faucet account ID: 0x29dd1dc628d2842032e751ed1b5da7
+Alice's account ID: 0x3d1291b0cded8ad10c849767a52c8a
+Faucet account ID: 0x3eb88bcfdd9054513ed95994550c59
 Waiting for note to be consumable...
 Alice's TEST token balance: 1000
 ```

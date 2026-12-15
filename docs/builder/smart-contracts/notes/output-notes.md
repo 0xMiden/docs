@@ -35,7 +35,7 @@ Call `add_asset` multiple times with the same `note_idx` to attach several asset
 
 ## Seal a completed note
 
-Protocol v0.17 provides the MASM procedures `miden::protocol::output_note::seal` and `is_sealed`. Sealing freezes a note's assets and attachments so later code in the transaction cannot change its final note ID. Call it after adding everything the note needs. Sealing is idempotent and requires the native account context.
+The protocol provides the MASM procedures `miden::protocol::output_note::seal` and `is_sealed`. Sealing freezes a note's assets and attachments so later code in the transaction cannot change its final note ID. Call it after adding everything the note needs. Sealing is idempotent and requires the native account context.
 
 ```masm
 use miden::protocol::output_note

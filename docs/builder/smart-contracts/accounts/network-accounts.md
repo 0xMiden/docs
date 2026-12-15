@@ -126,8 +126,8 @@ client.sync_state().await?; // repeat until `tx_id` is committed
 
 Once the deploy transaction is committed, the network watches the account and will consume any allowlisted note addressed to it.
 
-:::note Deployment on testnet
-The [network transactions tutorial](../../tutorials/recipes/rust/network_transactions_tutorial.md) uses a P2ID funding note. Its initial funding consumption publishes the network account with count zero. Subsequent increments come from notes consumed by the network transaction builder.
+:::note Deployment
+Check [network compatibility](../../tools/network.md#network-availability) before running the example. The [network transactions tutorial](../../tutorials/recipes/rust/network_transactions_tutorial.md) uses a P2ID funding note. Its initial funding consumption publishes the network account with count zero. Subsequent increments come from notes consumed by the network transaction builder.
 :::
 
 ## Inspecting a network account

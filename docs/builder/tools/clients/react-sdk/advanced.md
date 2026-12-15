@@ -43,13 +43,13 @@ await execute({
 | `request` | `TransactionRequest` or `(client: WebClient) => TransactionRequest \| Promise<TransactionRequest>` |
 | `skipSync` | Skip pre-send auto-sync (default `false`) |
 | `privateNoteTarget` | Deliver private output notes to this account after commit (any `AccountRef` form) |
-| `anchor` | Execute against a reference block captured with `useChainAnchor`; omit for 0.17 multisig requests |
+| `anchor` | Execute against a reference block captured with `useChainAnchor`; omit for multisig requests |
 
 The `privateNoteTarget` field is the 4-step pipeline shortcut: execute the tx, commit onchain, then auto-deliver the private note through the note transport to the target. Useful for "send private note" UIs where the recipient already has the React SDK running.
 
 ## `useChainAnchor` and `usePreview`
 
-Use `usePreview` when a transaction summary is proposed on one client and authorized or executed on another. For a 0.17 multisig, build from `feeAwareTransactionRequestBuilder` and execute at the synced tip. The request carries the bound block that keeps its summary reproducible; no `ChainAnchor` is needed.
+Use `usePreview` when a transaction summary is proposed on one client and authorized or executed on another. For a multisig, build from `feeAwareTransactionRequestBuilder` and execute at the synced tip. The request carries the bound block that keeps its summary reproducible; no `ChainAnchor` is needed.
 
 Build and preview in separate UI steps. The prepared request is React state, so it becomes available on the render after `prepare()` completes:
 
@@ -143,7 +143,7 @@ function MultisigProposal({
 }
 ```
 
-`buildRequest` adds the application's actions to the supplied builder. Keep its auth arguments intact: do not call `withFeeConversionSalt` or `withAuthArg`. `collectAuthorization` gathers signatures and returns the same request with authorization advice attached. Co-signers deserialize the received request, sync to its declared blocks, derive its summary without an anchor, and compare commitments before signing.
+`buildRequest` adds the application's actions to the supplied builder. Keep its auth arguments intact: do not call `withFeeConversionSalt` or `withAuthArgs`. `collectAuthorization` gathers signatures and returns the same request with authorization advice attached. Co-signers deserialize the received request, sync to its declared blocks, derive its summary without an anchor, and compare commitments before signing.
 
 `preview()` does not sync automatically and rejects with `TRANSACTION_ALREADY_AUTHORIZED` when no additional authorization is needed; execute directly in that case. `useChainAnchor` remains available for other flows whose summary binds the execution reference block. Pass the same anchor to preview and execute, and free it when finished.
 
@@ -224,10 +224,6 @@ Drives the "session wallet" pattern — create a throw-away wallet, wait for a f
 
 ```tsx
 import { useMiden, useSessionAccount } from "@miden-sdk/react";
-import { getWasmOrThrow } from "@miden-sdk/miden-sdk/lazy";
-
-// Resolve the numeric authentication enum once, before rendering this module.
-const { AuthScheme } = await getWasmOrThrow();
 
 export function SessionWallet({
   fund,
@@ -242,7 +238,6 @@ export function SessionWallet({
       fund,
       walletOptions: {
         storageMode: "private",
-        authScheme: AuthScheme.AuthRpoFalcon512,
       },
       pollIntervalMs: 3_000,
       maxWaitMs: 60_000,
@@ -264,8 +259,7 @@ export function SessionWallet({
 }
 ```
 
-In React SDK 0.17.0, pass the raw numeric authentication enum explicitly, as above; the
-hook's default resolves to an undefined enum member. The `fund` callback belongs
+The `fund` callback belongs
 to your application. It must register the account if the network requires an
 invitation, then supply a note containing the native fee asset so the new wallet
 can pay for its first consume transaction.
@@ -289,7 +283,7 @@ Session state persists under the configurable `storagePrefix` (default `"miden-s
 
 ## `useExportStore` / `useImportStore`
 
-Back up and restore the entire local store as a JSON dump. Handy for wallet backup/restore UIs. Use a dump from a compatible SDK version. Store import is not a migration from the v0.16 data format to v0.17.
+These deprecated hooks export and restore IndexedDB snapshots. Use a dump from a [compatible schema](../../../migration/07-client-changes.md#browser-indexeddb).
 
 ```tsx
 import { useExportStore, useImportStore, useMidenClient } from "@miden-sdk/react";

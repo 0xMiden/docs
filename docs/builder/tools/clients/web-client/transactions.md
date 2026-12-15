@@ -9,6 +9,8 @@ sidebar_position: 4
 
 ## Simplified operations
 
+Pass token amounts in base units. Use `bigint` for values outside the safe integer range. The SDK rejects unsafe `number` values.
+
 ### `send`
 
 Creates a pay-to-ID note that transfers tokens from one account to another.
@@ -16,7 +18,7 @@ Creates a pay-to-ID note that transfers tokens from one account to another.
 ```typescript
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 const { txId } = await client.transactions.send({
   account: senderWallet,
@@ -108,6 +110,19 @@ const { txId } = await client.transactions.swap({
 });
 ```
 
+## Batches
+
+Submit requests from one or more local accounts atomically. Put a transaction that creates a note before the transaction that consumes it.
+
+```typescript
+const result = await client.transactions.submitBatch([
+  { account: alice, request: first },
+  { account: bob, request: second },
+]);
+```
+
+Use the same account in both items for a single-account batch. For simplified operations, use `client.transactions.batch({ operations })` with an `account` on each operation. Batches use local proving. `result.blockNumber` is the chain tip at submission. Sync to check confirmation.
+
 ## Waiting for confirmation
 
 All simplified operations return as soon as the transaction is submitted to the mempool. To block until the network commits the transaction, use `waitFor`:
@@ -152,7 +167,7 @@ If the account already authorizes the request, execution succeeds without produc
 
 ### Keep a cross-client summary reproducible
 
-A 0.17 multisig summary commits to the bound block in its auth arguments. Build the request with `feeAwareTransactionRequestBuilder`, send the serialized request with the summary, and let each participant preview or execute it at its current synced tip:
+A multisig summary commits to the bound block in its auth arguments. Build the request with `feeAwareTransactionRequestBuilder`, send the serialized request with the summary, and let each participant preview or execute it at its current synced tip:
 
 ```typescript
 import { TransactionRequest, TransactionSummary } from "@miden-sdk/miden-sdk";
@@ -198,7 +213,7 @@ const authorizedRequest = await collectAuthorization(derivedSummary, receivedReq
 await client.transactions.submit(multisigAccount, authorizedRequest);
 ```
 
-Do not pass an `anchor` for this multisig flow or call `withFeeConversionSalt` / `withAuthArg` on its builder: these setters replace the auth arguments it already carries. Inspect the summary's account delta and input/output notes before signing. If the approval expires, build a new proposal and collect authorization again.
+Do not pass an `anchor` for this multisig flow or call `withFeeConversionSalt` / `withAuthArgs` on its builder: these setters replace the auth arguments it already carries. Inspect the summary's account delta and input/output notes before signing. If the approval expires, build a new proposal and collect authorization again.
 
 `ChainAnchor` still serves flows whose summary binds the execution reference block. Capture it with `captureAnchor(request)` and pass that same anchor to preview and submit; execute while the node still retains that block's account state.
 
@@ -209,7 +224,7 @@ When the simplified operations aren't enough — for example to call a procedure
 ```typescript
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 const script = await client.compile.txScript({
   code: `
@@ -239,7 +254,7 @@ Pass `foreignAccounts` to read state from other contracts during execution:
 ```typescript
 import { MidenClient, StorageSlot } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 // Compile the foreign contract to get a procedure hash
 const counterComponent = await client.compile.component({
@@ -302,8 +317,7 @@ const stack = await client.transactions.executeProgram({
   script,
 });
 
-// Node.js returns Felt[]; browser WASM returns the FeltArray wrapper.
-const first = Array.isArray(stack) ? stack[0] : stack.get(0);
+const first = stack.get(0);
 const count = first.asInt();
 console.log("Count:", count);
 ```
@@ -330,7 +344,7 @@ import {
   NoteArray,
 } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 // Populate a NoteArray with your output notes
 const ownOutputs = new NoteArray();
@@ -345,6 +359,8 @@ const request = new TransactionRequestBuilder()
 const { txId } = await client.transactions.submit(wallet, request);
 console.log("Tx:", txId.toHex());
 ```
+
+For custom authentication, pass a nonempty `FeltArray` of complete words (four elements each) to `withAuthArgs`. The builder hashes the arguments and inserts their preimage into the advice map. For [multisig](#preview-transactions-awaiting-authorization), keep the arguments supplied by the client.
 
 Expected-note hints are also available:
 
@@ -371,7 +387,7 @@ Local proving is CPU-intensive. Offload globally via `ClientOptions.proverUrl`, 
 ```typescript
 // Global: every transaction uses the remote prover
 const client = await MidenClient.create({
-  rpcUrl: "testnet",
+  rpcUrl: "http://rpc.localhost",
   proverUrl: "https://prover.example.com",
 });
 
@@ -399,6 +415,9 @@ const all = await client.transactions.list();
 
 // Only uncommitted
 const uncommitted = await client.transactions.list({ status: "uncommitted" });
+
+// Most recent committed transactions for one account
+const recent = await client.transactions.list({ account: wallet, status: "committed", limit: 10 });
 
 // By ID
 const specific = await client.transactions.list({ ids: [txId1, txId2] });

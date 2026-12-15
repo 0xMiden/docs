@@ -10,21 +10,24 @@ sidebar_position: 2
 Add `@miden-sdk/miden-sdk` to your project.
 
 ```bash
-npm install @miden-sdk/miden-sdk
+npm install @miden-sdk/miden-sdk@0.18.2
 # or
-yarn add @miden-sdk/miden-sdk
+yarn add @miden-sdk/miden-sdk@0.18.2
 # or
-pnpm add @miden-sdk/miden-sdk
+pnpm add @miden-sdk/miden-sdk@0.18.2
 ```
+
+For Vite 5 or 6, install and configure the [Miden plugin](../../../get-started/setup/installation.md#typescript-project) to load the WebAssembly and worker files.
 
 The SDK targets modern browsers (Chrome, Firefox, Safari, Edge). The browser build uses WebAssembly and a Web Worker when available. Under Node 20+, the package automatically selects its native N-API binding with SQLite-backed storage.
 
 ## Create a client
 
-Every operation goes through a `MidenClient` instance. Four factories cover the common cases:
+Every operation goes through a `MidenClient` instance. The examples use the [local node](../local-node-testing.md). Check [network compatibility](../../network.md#network-availability) before choosing a hosted endpoint.
 
 | Factory | Use for |
 | --- | --- |
+| `MidenClient.createMainnet()` | Miden mainnet — RPC, prover, and note transport preconfigured |
 | `MidenClient.createTestnet()` | Miden testnet — RPC, prover, and note transport preconfigured |
 | `MidenClient.createDevnet()` | Miden devnet — same shape, devnet endpoints |
 | `MidenClient.createMock()` | Deterministic local mock chain for tests — no network |
@@ -33,10 +36,10 @@ Every operation goes through a `MidenClient` instance. Four factories cover the 
 ```typescript
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
-// Miden testnet (most common for dApps under development)
-const client = await MidenClient.createTestnet();
+// Local Docker Compose node (gRPC-Web)
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
-// Local node — "localhost" / "local" shorthand resolves to http://localhost:57291
+// Native RPC (Node.js) — "localhost" / "local" resolves to http://localhost:57291
 const local = await MidenClient.create({ rpcUrl: "localhost" });
 
 // Any custom URL
@@ -52,20 +55,21 @@ All factories are async because they initialize the platform runtime and client 
 
 ## `ClientOptions` reference
 
-`createTestnet()`, `createDevnet()`, and `create()` accept the same `ClientOptions` shape. The differences are in what each factory pre-fills before the options are applied. `createMock()` accepts a separate `MockOptions` shape for configuring its local mock chain.
+`createMainnet()`, `createTestnet()`, `createDevnet()`, and `create()` accept the same `ClientOptions` shape. The differences are in what each factory pre-fills before the options are applied. `createMock()` accepts a separate `MockOptions` shape for configuring its local mock chain.
 
 ### Field reference
 
 | Option | Type | Description |
 | --- | --- | --- |
-| `rpcUrl` | `"testnet" \| "devnet" \| "localhost" \| "local" \| string` | Node RPC endpoint. Shorthands expand to the hosted Miden endpoints; any other string is treated as a raw URL. |
-| `noteTransportUrl` | `"testnet" \| "devnet" \| string` | Note transport service endpoint. Required for private-note `sendPrivate` / `fetchPrivate`. |
-| `proverUrl` | `"local" \| "devnet" \| "testnet" \| string` | Default prover for transactions. `"local"` runs in the current environment; remote shorthands and URLs route to a remote / delegated prover. |
+| `rpcUrl` | `"testnet" \| "mainnet" \| "devnet" \| "localhost" \| "local" \| string` | Node RPC endpoint. Shorthands expand to the hosted Miden endpoints; any other string is treated as a raw URL. |
+| `noteTransportUrl` | `"testnet" \| "mainnet" \| "devnet" \| string` | Required for `sendPrivate` / `fetchPrivate`. For [local delivery](../local-node-testing.md#private-note-delivery), use `http://ntl.localhost` in the browser. |
+| `proverUrl` | `"local" \| "mainnet" \| "devnet" \| "testnet" \| string` | Default prover for transactions. `"local"` runs in the current environment; remote shorthands and URLs route to a remote / delegated prover. |
 | `feeFaucetId` | `string` | Optional fee faucet ID (hex or bech32) before the first sync. After syncing, the client reads it from the chain's protocol configuration. |
 | `autoSync` | `boolean` | When `true`, the client runs one sync pass before the promise resolves. |
 | `seed` | `string \| Uint8Array` | Seed for deterministic RNG. Strings are hashed to 32 bytes via SHA-256. |
 | `storeName` | `string` | Store isolation key (IndexedDB database name in browsers). Set this to keep multiple clients' data separate in the same origin. |
 | `keystore` | `{ getKey, insertKey, sign }` | Browser-only external keystore callbacks. Leave unset to use the built-in keystore; Node uses its filesystem keystore. |
+| `callbackTimeoutMs` | `number` | Worker timeout for external keystore callbacks. By default `sign` waits indefinitely and `getKey` and `insertKey` wait 30 seconds. A positive value bounds all three. Set `0` to disable timeouts. |
 | `useWorker` | `boolean` | Browser-only. Defaults to `true`; set it to `false` for callback provers or single-WebView native shells. |
 
 ### Factory defaults
@@ -74,6 +78,7 @@ Any option not passed falls back to the factory default, then to an SDK default.
 
 | Factory | `rpcUrl` | `proverUrl` | `noteTransportUrl` | `autoSync` |
 | --- | --- | --- | --- | --- |
+| `createMainnet(opts?)` | `"mainnet"` | `"mainnet"` | `"mainnet"` | `true` |
 | `createTestnet(opts?)` | `"testnet"` | `"testnet"` | `"testnet"` | `true` |
 | `createDevnet(opts?)` | `"devnet"` | `"devnet"` | `"devnet"` | `true` |
 | `create(opts?)` **with** `rpcUrl` | your value | `"local"` | _none_ | `false` |
@@ -81,18 +86,11 @@ Any option not passed falls back to the factory default, then to an SDK default.
 
 `create()` without an `rpcUrl` is not a separate "custom" client — it forwards its options to `createTestnet()`. If you want a localhost client with local proving and no autosync, pass `rpcUrl: "localhost"` explicitly.
 
-### Testnet with an in-browser prover
-
-```typescript
-// Testnet — but prove locally in the browser instead of offloading
-const client = await MidenClient.createTestnet({ proverUrl: "local" });
-```
-
 ### Keeping two isolated clients in the same origin
 
 ```typescript
-const a = await MidenClient.createTestnet({ storeName: "wallet-a" });
-const b = await MidenClient.createTestnet({ storeName: "wallet-b" });
+const a = await MidenClient.create({ rpcUrl: "http://rpc.localhost", storeName: "wallet-a" });
+const b = await MidenClient.create({ rpcUrl: "http://rpc.localhost", storeName: "wallet-b" });
 ```
 
 Each call creates its own IndexedDB database. The two wallets' state never crosses over.
@@ -122,7 +120,7 @@ Local proving in the browser is CPU-intensive for larger transactions. Override 
 ```typescript
 // Globally: every transaction uses the remote prover by default
 const client = await MidenClient.create({
-  rpcUrl: "testnet",
+  rpcUrl: "http://rpc.localhost",
   proverUrl: "https://prover.example.com",
 });
 
@@ -144,7 +142,7 @@ See [Transactions](./transactions.md) for the full lifecycle.
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
 async function demo() {
-  const client = await MidenClient.createTestnet();
+  const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
   const wallet = await client.accounts.create();
   console.log("Wallet:", wallet.id().toString());

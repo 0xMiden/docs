@@ -27,7 +27,7 @@ The protocol does not encode wallet/faucet/contract role or mutability in the ac
 ```typescript
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 // Default: wallet, private storage, Falcon auth
 const wallet = await client.accounts.create();
@@ -55,13 +55,13 @@ import {
   FaucetType,
 } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 const faucet = await client.accounts.create({
   type: FaucetType.FungibleFaucet,
   symbol: "TEST",
   decimals: 8,
-  maxSupply: 10_000_000n, // number | bigint
+  maxSupply: 10_000_000n, // safe integer or bigint
 });
 
 const faucet2 = await client.accounts.create({
@@ -108,7 +108,7 @@ const counterCode = `
   end
 `;
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
 const component = await client.compile.component({
   code: counterCode,
@@ -131,7 +131,7 @@ console.log("Is public:", contract.isPublic()); // contracts default to public
 Contract defaults:
 
 - **Storage** — defaults to `"public"` (so other accounts can read state for FPI). Pass `storage: "private"` to override.
-- **Auth** — must be a concrete `AuthSecretKey` instance, not a scheme string. The caller retains the key; the client uses it to sign transactions that touch the contract.
+- **Auth** — pass an `AuthSecretKey` for signing or `"none"` for a contract without signature checks.
 - **Seed** — required, 32 bytes. Determines the account ID.
 
 ### Pre-built via `AccountBuilder`
@@ -142,18 +142,19 @@ When you need full control — e.g. an external signer that provides an auth com
 import {
   MidenClient,
   AccountBuilder,
+  AuthScheme,
   AccountComponent,
   AccountStorageMode,
 } from "@miden-sdk/miden-sdk";
 
-const client = await MidenClient.createTestnet();
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
 
-const commitment = /* externalSigner.getPublicKeyCommitment() */ (undefined as any);
+const commitment = await externalSigner.getPublicKeyCommitment();
 const seed = new Uint8Array(32); // deterministic seed from your derivation path
 
 const account = new AccountBuilder(seed)
   .withAuthComponent(
-    AccountComponent.createAuthComponentFromCommitment(commitment, 1),
+    AccountComponent.createAuthComponentFromCommitment(commitment, AuthScheme.ECDSA),
   )
   .storageMode(AccountStorageMode.public())
   .withBasicWalletComponent()
@@ -222,7 +223,7 @@ console.log(details.code);    // AccountCode | null
 console.log(details.keys);    // Word[] (public-key commitments)
 ```
 
-One round-trip returns the full account plus its vault, storage, code, and key commitments.
+`account.getPublicKeyCommitments()` requires exactly one recognized standard auth component. To list the keys in your local keystore, use `await client.keystore.getCommitments(account.id())`.
 
 ### `getBalance`
 

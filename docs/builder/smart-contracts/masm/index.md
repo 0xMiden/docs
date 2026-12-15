@@ -14,6 +14,8 @@ This section is the practical guide to authoring Miden smart contracts directly 
 You're here because you want to deploy a contract to Miden mainnet. MASM is a small, stack-based assembly language — closer to assembly than Rust or Solidity, but it gives you direct, predictable control over the VM and is what the mainnet kernel verifies. The [Reference → Miden VM → Assembly](/reference/miden-vm/user_docs/assembly/) section is the full language reference; this section is the Builder-side cookbook for using it.
 :::
 
+For [dynamic dependencies](../../migration/08-masm-changes.md#update-dynamic-dependencies) in `miden-project.toml`, use MASM package versions `0.36` for `miden-core` and `0.17.2` for `miden-protocol` and `miden-standards`. Use `pub proc` for exported entry points and `pub(package) proc` for helpers shared within a package.
+
 ## When to use MASM vs. the Rust SDK
 
 | Concern | MASM | Rust SDK |

@@ -36,17 +36,11 @@ This makes testing faster, more reliable, and easier to debug than testing again
 
 ## Running the Tests
 
-The example below imports `RandomCoin` from the protocol crate; the v0.17 client no longer re-exports it. Add this entry to the existing dev-dependencies in `integration/Cargo.toml`:
-
-```toml title="integration/Cargo.toml"
-[dev-dependencies]
-miden-protocol = "0.17"
-```
-
-Execute your tests from the integration directory using the standard Cargo test command:
+From the workspace root, run the integration tests:
 
 ```bash title="Terminal"
 cd integration
+export MIDENUP_HOME="$(midenup show home)"
 cargo test --release
 ```
 
@@ -80,7 +74,7 @@ use miden_client::{
     transaction::RawOutputNote,
     Word,
 };
-use miden_protocol::crypto::rand::RandomCoin;
+use rand::{rngs::StdRng, SeedableRng};
 use miden_standards::testing::note::NoteBuilder;
 use miden_testing::{AccountState, Auth, MockChain};
 
@@ -121,11 +115,12 @@ async fn counter_test() -> anyhow::Result<()> {
         AccountState::Exists,
     )?;
 
-    let mut note_rng = RandomCoin::new(Word::from(
+    let note_script_root = Word::from(
         NoteScript::from_package(note_package.as_ref())
             .context("failed to build note script from package")?
             .root(),
-    ));
+    );
+    let mut note_rng = StdRng::from_seed(note_script_root.into());
     let counter_note = NoteBuilder::new(sender.id(), &mut note_rng)
         .package((*note_package).clone())
         .build()
@@ -229,11 +224,12 @@ let counter_account = builder.add_account_from_builder(
     AccountState::Exists,
 )?;
 
-let mut note_rng = RandomCoin::new(Word::from(
+let note_script_root = Word::from(
     NoteScript::from_package(note_package.as_ref())
         .context("failed to build note script from package")?
         .root(),
-));
+);
+let mut note_rng = StdRng::from_seed(note_script_root.into());
 let counter_note = NoteBuilder::new(sender.id(), &mut note_rng)
     .package((*note_package).clone())
     .build()

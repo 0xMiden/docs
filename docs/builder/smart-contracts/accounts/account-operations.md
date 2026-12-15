@@ -63,9 +63,25 @@ impl MyAccount for MyAccountStorage {
 The nonce must be incremented for any transaction that modifies account state. Without it, the same transaction could be replayed.
 :::
 
+## Read a public account from the Rust client
+
+For a header and proofs of specific assets, pass the account ID and fetch policy in a single RPC request:
+
+```rust
+use miden_client::rpc::domain::account::{AccountFetch, GetAccountRequest, VaultFetch};
+
+let fetch = AccountFetch::new().with_vault(VaultFetch::Assets([asset_id].into()));
+let request = GetAccountRequest::new(account_id).with_fetch(fetch.clone());
+let (block, proof) = rpc.get_account(request).await?;
+```
+
+`AccountFetch` skips vault assets and storage map entries by default. Use `VaultFetch::Always` for the full vault or `VaultFetch::Assets` for up to `RpcLimits::vault_assets_limit` IDs. A [partial vault](../../migration/05-asset-vault-faucet.md#choose-which-assets-to-fetch) can prove that a requested asset is absent. An unrequested asset may have no proof.
+
+For a transaction that reads another public account, pass the same policy to `ForeignAccount::public(account_id, fetch)?`. Use `.with_storage(StorageMapFetch::Slots(slots))` to request specific map entries.
+
 ## Upgrade account code
 
-Protocol v0.17 can replace the code of an existing account. Install `UpgradeManager` (`miden_standards::account::upgrade`) and an `Authority` when creating an account that should support upgrades. The manager exposes the account procedure that starts the upgrade and checks authorization through the authority.
+You can replace the code of an existing account. Install `UpgradeManager` (`miden_standards::account::upgrade`) and an `Authority` when creating an account that should support upgrades. The manager exposes the account procedure that starts the upgrade and checks authorization through the authority.
 
 For a deployed user account with `UpgradeManager` and `Authority::AuthControlled`, the Rust client can build the upgrade request from the new `AccountCode`:
 

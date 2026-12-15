@@ -13,7 +13,7 @@ description: "The Miden toolchain installer — bootstrap, pin, and switch betwe
   <Card title="midenup on GitHub ↗" href="https://github.com/0xMiden/midenup" eyebrow="Source · Installer">
     The installer repo. Tracks the canonical channel manifest and publishes prebuilt toolchain releases.
   </Card>
-  <Card title="Channel manifest ↗" href="https://0xmiden.github.io/midenup/channel-manifest.json" eyebrow="JSON">
+  <Card title="Channel manifest ↗" href="https://0xmiden.github.io/midenup/v3/manifest.json" eyebrow="JSON">
     Machine-readable inventory of available toolchain channels and the component versions each one pins.
   </Card>
 </CardGrid>
@@ -59,8 +59,10 @@ Run `miden --version`. If you see "command not found," add `$CARGO_HOME/bin` (de
 
 ```bash
 midenup install testnet       # follows the release named by the testnet manifest
-midenup install 0.17.0        # pin to a specific release line
+midenup install 0.18.0        # pin to a specific release line
 ```
+
+Check the [network requirements](./network.md#network-availability) before using a channel alias. Channel `0.18.0` includes the client but omits `midenc` and `cargo-miden`. For `miden new` and `miden build`, follow the [Rust project setup](../get-started/setup/installation.md#rust-project).
 
 ### Switch the active toolchain
 
@@ -85,10 +87,10 @@ midenup update testnet        # follow updates to the testnet toolchain
 Use Docker with Compose v2.34.0 or newer to run a local network:
 
 ```bash
-midenup install testnet --component node
-miden +testnet node up
-miden +testnet node logs
-miden +testnet node down
+midenup install 0.18.0 --component node
+miden +0.18.0 node up
+miden +0.18.0 node logs
+miden +0.18.0 node down
 ```
 
 `up` starts the network in the background. `down` stops it and keeps its volumes.
@@ -125,7 +127,7 @@ Removing toolchain directories manually corrupts the `midenup` environment. Use 
 | `miden format` | `miden-format` | Format MASM source (install with `--component format`) |
 | `miden registry` | `miden-registry` | Manage the local registry (install with `--component local-registry`) |
 
-Use the component name to access commands that do not have an alias, such as `miden client new-account`. To register an account on a network that requires invitations, run `miden client account --register <ACCOUNT_ID> --invitation-code <CODE>`. The v0.17 channel has no `miden deploy` alias. `new-wallet` and `new-account` create accounts locally; register the account if required, then fund and publish it through its first successful transaction.
+Use the component name to access commands that do not have an alias, such as `miden client new-account`. To register an account on a network that requires invitations, run `miden client account --register <ACCOUNT_ID> --invitation-code <CODE>`. `new-wallet` and `new-account` create accounts locally; register the account if required, then fund and publish it through its first successful transaction.
 
 ## Related
 
@@ -134,7 +136,7 @@ Use the component name to access commands that do not have an alias, such as `mi
     Full environment setup — prerequisites, node install, first account.
   </Card>
   <Card title="CLI basics" href="../get-started/setup/cli-basics" eyebrow="Commands">
-    Walk through `miden client account`, `miden client note`, `miden client sync`, and the rest.
+    Walk through `miden client account`, `miden client notes`, `miden client sync`, and the rest.
   </Card>
   <Card title="Network" href="./network" eyebrow="Testnet · Services">
     Endpoints the `miden` CLI points at — RPC, faucet, remote prover, block explorer.
