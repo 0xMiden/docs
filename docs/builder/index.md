@@ -45,8 +45,8 @@ Building against the public testnet? Grab free test assets from the [faucet](htt
 ## Ship
 
 <CardGrid cols={2}>
-  <Card title="Migration" href="./migration" eyebrow="v0.17 → v0.18">
-    Breaking changes, renames, and new features across accounts, notes, transactions, MASM, and the client.
+  <Card title="Migration" href="./migration" eyebrow="v0.18 → v0.19">
+    Upgrade your client to sync past the Testnet quorum change and keep your existing store.
   </Card>
   <Card title="Miden Guardian" href="./miden-guardian" eyebrow="Account state">
     Backup, sync, and coordinate private account state across devices.

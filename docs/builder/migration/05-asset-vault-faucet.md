@@ -1,56 +1,31 @@
 ---
 sidebar_position: 5
 title: "Assets, Vault & Faucet Changes"
-description: "Choose an account vault fetch policy, request proofs for particular assets and handle oversized vaults."
+description: "Track development funding when the faucet omits a transaction ID and verify which asset reached the account."
 ---
 
 # Assets, vault & faucet changes
 
-You can keep your [v0.17 asset IDs and faucet addresses](https://github.com/0xMiden/protocol/compare/v0.17.1...v0.18.0).
+## Track the funding note
 
-## Use `bigint` for large Web SDK amounts
+With Faucet v0.17 on Testnet and Devnet, `client.accounts.requestFundingNote(account)` can succeed without returning a mint transaction ID. The Web SDK now types `FundingNote.transactionId` as `string | null`. Save the note ID in either case. Only show a mint transaction link when the faucet supplied the ID.
 
-The [v0.18.1 Web SDK and React hooks](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.1) reject amounts passed as JavaScript `number` values unless they are safe integers. Check calls to `send` and `mint` and the `maxSupply` you set when creating a faucet.
+```ts
+import type { FundingNote } from "@miden-sdk/miden-sdk";
 
-For amounts above `Number.MAX_SAFE_INTEGER`, pass a `bigint`. Convert strings in base units directly with `BigInt("9007199254740993")`. Going through `Number` first rounds this value to `9007199254740992`.
+function fundingLabel(receipt: FundingNote) {
+  return receipt.transactionId === null
+    ? `Note ${receipt.noteId}`
+    : `Mint transaction ${receipt.transactionId}`;
+}
+```
+
+A receipt means the faucet accepted the request. The note may still be pending. If you already have a receipt, sync and look up its note before requesting funds again.
 
 ## Choose which assets to fetch
 
-| If the application needs… | Set the vault policy to… |
-| --- | --- |
-| Only the account header, or an occasional asset during execution | `VaultFetch::Skip` (the default). Execution can look up individual assets later. |
-| A balance or proof of absence for known asset IDs | `VaultFetch::Assets(ids)`. Limit the set to `RpcLimits::vault_assets_limit` per request. |
-| The full inventory of an account | `VaultFetch::Always`. Handle the node's size limit or use `NodeRpcClient::get_account_details`, which resolves oversized results. |
-| A refresh relative to a vault you already hold | `VaultFetch::IfChangedFrom(root)`. Retain the vault whose root you sent so an omitted list can be reconciled with the header. |
+Calling `client.accounts.fundAccount(account)` starts a new request. Before consuming the payment note, v0.19.1 checks that it contains at least `receipt.amount` of the chain's fee asset. In v0.19.0, any positive amount passed this check.
 
-```rust title="Request just the asset the transaction will read"
-use miden_client::rpc::domain::account::{
-    AccountFetch, AccountVaultDetails, GetAccountRequest, VaultFetch,
-};
+On success, `transactionId` identifies the **consumption** transaction and `balance` is the fee asset balance after paying the fee.
 
-let fetch = AccountFetch::new().with_vault(VaultFetch::Assets([asset_id].into()));
-let request = GetAccountRequest::new(account_id).with_fetch(fetch);
-let (block, proof) = rpc.get_account(request).await?;
-let Some(AccountVaultDetails::Partial(vault)) = proof.vault_details() else {
-    return Err("expected proofs for the requested assets".into());
-};
-let asset = vault.get(asset_id)?;
-```
-
-For this request, `Ok(Some(asset))` gives you the asset and `Ok(None)` proves its absence. Looking up an untracked ID can return an error. Propagate that error instead of displaying a zero balance.
-
-## Replace direct field access
-
-The v0.17 `too_many_assets` and `assets` fields became three `AccountVaultDetails` variants.
-
-| Variant | How to read it |
-| --- | --- |
-| `Assets(list)` | A `Skip` request also returns an empty list. With `IfChangedFrom`, reuse your cached vault when the header root matches. |
-| `Partial(vault)` | Read the requested IDs as above, or call `into_partial_vault()` to take ownership of the proofs. |
-| `TooManyAssets` | Fetch the vault separately with `sync_account_vault` or use `get_account_details` for a full account. |
-
-`assets()` returns `None` for both `Partial` and `TooManyAssets`. For execution, `proof.into_account_inputs()?` preserves the available storage and vault proofs and checks them against the account header. [Tagged vault request and response types](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/crates/rust-client/src/rpc/domain/account.rs)
-
-## Repeated transactions that pay a fee
-
-The CLI adds `track_fee_faucet` in v0.18.1. With its default value of `false`, the client fetches the faucet when needed. Set it to `true` if you repeatedly pay a fee in a token whose faucet has asset callbacks. Sync then tracks the current fee faucet and caches its witness. [Rust client v0.18.1 release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.1)
+If you check the vault yourself, request the chain's fee asset explicitly. In Rust, `VaultFetch::Assets` returns proofs for the requested IDs. A missing proof for an unrequested asset cannot establish a zero balance. [Funding implementation](https://github.com/0xMiden/web-sdk/blob/v0.19.1/crates/web-client/js/resources/accounts.js) · [Vault fetch policies](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/rpc/domain/account.rs)

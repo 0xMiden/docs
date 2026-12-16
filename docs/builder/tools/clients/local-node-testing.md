@@ -126,7 +126,7 @@ await client.sync();
 
 ### Private note delivery
 
-If you used `miden node up`, run `miden +0.18.0 node down` to free the ports. Then follow [Chain and private notes](../../migration/01-imports-dependencies.md#run-a-local-network) to start the published network with Note Transport. This starts a separate chain, so use a new `storeName` in the browser.
+If you used `miden node up`, run `miden +0.18.0 node down` to free the ports. Follow **Chain and private notes** in the [v0.18 local network instructions](versioned_docs/version-0.18/builder/migration/01-imports-dependencies.md#run-a-local-network) to start node v0.18.3 with the `note-transport` profile. This starts a separate chain, so use a new `storeName` in the browser and a fresh local CLI store.
 
 For the source build, run this from the `miden-node` directory:
 

@@ -35,7 +35,7 @@ The v0.17 template uses the following versions. They differ intentionally; do no
 
 The project submodule is pinned to `e941949b1cb244f1557ace1c58dca0dc7a898da8`; the frontend is pinned to `71fb5bb0a205224d04a7d0264fad2cecc8d4478d`. Compare your checkout before using this workflow.
 
-The v0.17 docs snapshot also contains Rust client and node sources at `0.17.3`. Those pages do not upgrade a project pinned to `0.17.2`. To upgrade an existing v0.17 project, follow the [v0.18 migration guide](../migration/index.md) and [test the compiled packages](../migration/10-rust-sdk-compiler.md).
+The v0.17 docs snapshot includes Rust client and node sources at `0.17.3`. This template pins the Rust client to `0.17.2`. For a v0.17 project, start with the v0.18 instructions linked at the top of the [migration guide](../migration/index.md). Then upgrade to v0.19 and [test your compiled packages](../migration/10-rust-sdk-compiler.md) before syncing with public Testnet.
 
 ## Load the right instructions
 
