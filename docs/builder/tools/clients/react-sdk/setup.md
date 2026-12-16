@@ -10,14 +10,14 @@ sidebar_position: 2
 The React SDK has a hard peer dependency on `@miden-sdk/miden-sdk` — install both:
 
 ```bash
-npm install @miden-sdk/react@0.18.2 @miden-sdk/miden-sdk@0.18.2
+npm install @miden-sdk/react@0.19.1 @miden-sdk/miden-sdk@0.19.1
 # or
-yarn add @miden-sdk/react@0.18.2 @miden-sdk/miden-sdk@0.18.2
+yarn add @miden-sdk/react@0.19.1 @miden-sdk/miden-sdk@0.19.1
 # or
-pnpm add @miden-sdk/react@0.18.2 @miden-sdk/miden-sdk@0.18.2
+pnpm add @miden-sdk/react@0.19.1 @miden-sdk/miden-sdk@0.19.1
 ```
 
-React 18 or newer is required. For Vite 5 or 6, [install the Miden plugin](../../../get-started/setup/installation.md#typescript-project) and keep `react()` in `vite.config.ts`.
+Use React 18 or newer. For TypeScript projects, install the matching version of `@types/react`. For Vite 5 through 8, [install the Miden plugin](../../../get-started/setup/installation.md#typescript-project) and keep `react()` in `vite.config.ts`.
 
 ```ts title="vite.config.ts"
 import { defineConfig } from "vite";
@@ -36,7 +36,7 @@ import { MidenProvider } from "@miden-sdk/react";
 
 function App() {
   return (
-    <MidenProvider config={{ rpcUrl: "http://rpc.localhost" }}>
+    <MidenProvider config={{ rpcUrl: "http://rpc.localhost", storeName: "my-app-local" }}>
       <YourApp />
     </MidenProvider>
   );
@@ -53,12 +53,13 @@ The examples use a [local node](../local-node-testing.md). For private notes, [e
 <MidenProvider
   config={{
     rpcUrl: "http://rpc.localhost", // "mainnet" | "devnet" | "testnet" | "localhost" | custom URL
+    storeName: "my-app-local",
     prover: "local",             // "local" | "mainnet" | "devnet" | "testnet" | custom URL
     autoSyncInterval: 15_000,    // ms; set to 0 to disable auto-sync
     noteTransportUrl: "http://ntl.localhost", // optional, requires the note-transport profile
   }}
   loadingComponent={<Loading />} // rendered while WASM boots
-  errorComponent={<Error />}     // rendered if init fails
+  errorComponent={(error) => <p role="alert">{error.message}</p>}
 >
   <YourApp />
 </MidenProvider>
@@ -69,6 +70,8 @@ The examples use a [local node](../local-node-testing.md). For private notes, [e
 | Field | Type | Description |
 | --- | --- | --- |
 | `rpcUrl` | `"mainnet" \| "devnet" \| "testnet" \| "localhost" \| string` | Node RPC endpoint. Shorthands expand to hosted Miden endpoints; any other string is treated as a raw URL. |
+| `network` | `MidenNetwork` | Network for formatting addresses. Set it when a custom RPC URL does not identify the network. Otherwise an unrecognized URL produces Mainnet addresses. |
+| `storeName` | `string` | IndexedDB name for the local wallet and its session account. Use a separate store per chain. A connected signer selects its own store. |
 | `prover` | `"local" \| "mainnet" \| "devnet" \| "testnet" \| string \| ProverConfig` | Default prover. `"local"` runs in-browser. `ProverConfig` supports a `primary` + `fallback` pair if you want automatic fallback. |
 | `feeFaucetId` | `string` | Optional fee faucet ID before the first sync; subsequent reads use the synced protocol configuration. |
 | `autoSyncInterval` | `number` | Milliseconds between automatic sync pulls. `0` disables the loop (you can still call `sync()` manually). Default: 15000. |
@@ -86,7 +89,7 @@ The examples use a [local node](../local-node-testing.md). For private notes, [e
 | `testnet` | Pre-production testing against the hosted Miden testnet |
 | `localhost` | Local node at `http://localhost:57291` |
 
-`MidenProvider` expands the `rpcUrl` network shorthands but not `noteTransportUrl`. Pass the full transport URL (`https://transport.miden.io` for testnet or `https://transport.devnet.miden.io` for devnet).
+`MidenProvider` expands the `rpcUrl` network shorthands but not `noteTransportUrl`. Pass the full transport URL (`https://transport.testnet.miden.io` for [Testnet](../../network.md#set-up-testnet-explicitly) or `https://transport.devnet.miden.io` for Devnet).
 
 ### `loadingComponent` and `errorComponent`
 
@@ -230,7 +233,7 @@ useAccount(accountIdHex);
 useAccount(accountIdBech32);
 ```
 
-The SDK normalises internally — you don't need to convert yourself. Bech32 prefixes encode the network: `mtst1…` on testnet, `mdev1…` on devnet. The prefix is derived from the `rpcUrl` you configured on `MidenProvider`.
+The SDK normalises internally — you don't need to convert yourself. `MidenProvider` uses `config.network` when set and otherwise infers the network from the RPC endpoint. Testnet addresses start with `mtst1`. Devnet and localhost use `mdev1` by default.
 
 ## Next
 

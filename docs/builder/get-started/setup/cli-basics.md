@@ -4,7 +4,7 @@ title: CLI Basics
 description: Learn essential Miden CLI commands to create and fund your wallet.
 ---
 
-This guide covers essential Miden CLI commands for creating and funding accounts. Make sure to have [installed Miden development tools](./installation.md) using the `midenup` toolchain.
+This guide covers essential Miden CLI commands for creating and funding accounts. Follow [Installation](./installation.md#verify-installation) to select a compatible client and start the local node.
 
 ## Create Your First Account
 
@@ -13,9 +13,9 @@ This guide covers essential Miden CLI commands for creating and funding accounts
 In an empty directory outside any Rust project, initialize the client for the [local network](../../tools/clients/local-node-testing.md) and create a wallet:
 
 ```bash title=">_ Terminal"
-miden client init --local --network localhost
-miden client sync
-miden client new-wallet
+miden-client init --local --network localhost
+miden-client sync
+miden-client new-wallet
 ```
 
 <details>
@@ -38,7 +38,7 @@ After syncing with the latest network state, `new-wallet` creates a basic wallet
 On a network that requires invitations, register the account before its first transaction:
 
 ```bash title=">_ Terminal"
-miden client account --register <ACCOUNT_ID> --invitation-code <CODE>
+miden-client account --register <ACCOUNT_ID> --invitation-code <CODE>
 ```
 
 Use a valid, unused code from the network operator. Skip this step if the account is already allowed or the network does not require invitations.
@@ -48,7 +48,7 @@ Use a valid, unused code from the network operator. Skip this step if the accoun
 List all your accounts:
 
 ```bash title=">_ Terminal"
-miden client account
+miden-client account
 ```
 
 <details>
@@ -65,7 +65,7 @@ miden client account
 View detailed information about your account:
 
 ```bash title=">_ Terminal"
-miden client account -s <ACCOUNT_ID>
+miden-client account -s <ACCOUNT_ID>
 ```
 
 <details>
@@ -119,7 +119,7 @@ Storage:
 If you have multiple accounts, set which one to use as default:
 
 ```bash title=">_ Terminal"
-miden client account --default <ACCOUNT_ID>
+miden-client account --default <ACCOUNT_ID>
 ```
 
 ## Fund Your Account
@@ -129,8 +129,8 @@ miden client account --default <ACCOUNT_ID>
 After the funding transaction is confirmed, sync and consume the note:
 
 ```bash title=">_ Terminal"
-miden client sync
-miden client consume-notes --account <ACCOUNT_ID>
+miden-client sync
+miden-client consume-notes --account <ACCOUNT_ID>
 ```
 
 With no note IDs specified, `consume-notes` consumes the notes available to that account in groups of up to 40 per transaction by default. Use `--notes-per-tx` to set a limit of 1 to 1,024. Public funding notes are discovered by syncing; you do not need to import a file. If the note is not available yet, wait a few seconds and sync again.
@@ -140,8 +140,8 @@ This first transaction publishes your wallet onchain and adds the tokens to its 
 Once the transaction is confirmed, check your account and balance:
 
 ```bash title=">_ Terminal"
-miden client sync
-miden client account -s <ACCOUNT_ID>
+miden-client sync
+miden-client account -s <ACCOUNT_ID>
 ```
 
 The account now has a nonzero nonce and a funded vault.
@@ -152,7 +152,7 @@ The account now has a nonzero nonce and a funded vault.
 If you request tokens through a web faucet on your network and download a note file, import it before running the sync and consume commands above:
 
 ```bash title=">_ Terminal"
-miden client import <FUNDING_NOTE_FILE>
+miden-client import <FUNDING_NOTE_FILE>
 ```
 
 </details>
@@ -163,29 +163,27 @@ If you already created a project during [installation](./installation.md) (e.g.,
 
 **Rust Workspace:**
 
-```bash title=">_ Terminal"
-miden +0.17.0 new my-project
-```
-
-Follow the [Rust project setup](./installation.md#rust-project) to configure the integration crate.
+Follow the [Rust project setup](./installation.md#rust-project) to create a workspace with the matching client and contract toolchains.
 
 **Vite Frontend Project:**
 
 ```bash title=">_ Terminal"
-# Using npm or Yarn Classic
-npx create-vite@6 miden-app --template react-ts
+# Using npm
+npx create-vite@latest miden-app --template react-ts
+# Using Yarn Classic
+yarn create vite miden-app --template react-ts
 # Using Yarn 2+
-yarn dlx create-vite@6 miden-app --template react-ts
+yarn dlx create-vite@latest miden-app --template react-ts
 ```
 
-Then `cd miden-app` and [install the React SDK](../../tools/clients/react-sdk/setup.md#install).
+Then `cd miden-app`. If Yarn uses Plug'n'Play, run `yarn config set nodeLinker node-modules` in the project so TypeScript 7 can resolve the Vite type definitions. Now [install the React SDK](../../tools/clients/react-sdk/setup.md#install).
 
 ## Custom client configuration
 
 Initialize the client in your working directory when you want to test against a custom network endpoint or use different keys without touching your global config:
 
 ```bash title=">_ Terminal"
-miden client init --local --network devnet
+miden-client init --local --network devnet
 ```
 
 Available networks:
@@ -208,13 +206,13 @@ When you initialize the Miden client with `--local`, a `.miden/` directory is cr
 Private keys in the `.miden/keystore/` directory are **not encrypted**. Keep these files secure and never share them.
 :::
 
-To use your global client configuration, run `miden client` commands from a
+To use your global client configuration, run `miden-client` commands from a
 directory that does not contain `./.miden/miden-client.toml`. Local lookup is
 limited to the current working directory, and the CLI falls back to the global
 configuration when that local file is absent. You do not need to delete the
 local directory to switch.
 
-`miden client clear-config` is destructive cleanup, not a configuration
+`miden-client clear-config` is destructive cleanup, not a configuration
 switch. It recursively removes the entire local `.miden/` directory, including
 the store and private keys; when no local `.miden/` directory exists, it falls
 back to removing the global directory. Its confirmation prompt does not

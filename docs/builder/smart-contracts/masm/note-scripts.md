@@ -8,7 +8,7 @@ sidebar_position: 3
 
 A note script runs when an account consumes a note. It validates the note's conditions and can call procedures on the consuming account. This guide builds a data-only command note: its storage contains `42`, and consumption changes the [Settings account component](./account-components.md) from `7` to `42`.
 
-The contract code is MASM. The Rust runner compiles it and constructs a transaction using `miden-protocol`, `miden-standards`, and `miden-testing` **v0.18.0**. It is ordinary host-side Rust, separate from the [Rust guest-contract SDK](../rust/index.md).
+The contract code is MASM. The Rust runner compiles it and constructs a transaction using `miden-protocol`, `miden-standards`, and `miden-testing` **v0.19.0**. It is ordinary host-side Rust, separate from the [Rust guest-contract SDK](../rust/index.md).
 
 ## 1. Run the example
 
@@ -21,7 +21,7 @@ cargo run --locked
 cargo test --locked
 ```
 
-The checked-in `Cargo.lock` pins the dependency graph, including VM v0.36.2. `rust-toolchain.toml` selects Rust 1.98.1. The project uses the shared `../account-components/masm/settings.masm` component and its own `masm/set-value.masm` note script. The complete runner and six tests are in `src/main.rs`.
+The checked-in `Cargo.lock` pins the dependency graph, including VM v0.36.7. `rust-toolchain.toml` selects Rust 1.98.1. The project uses the shared `../account-components/masm/settings.masm` component and its own `masm/set-value.masm` note script. The complete runner and six tests are in `src/main.rs`.
 
 Expected runner output:
 
@@ -45,13 +45,13 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-miden-protocol = { version = "=0.18.0", features = ["std"] }
-miden-standards = { version = "=0.18.0", features = ["std"] }
-miden-testing = { version = "=0.18.0", features = ["std"] }
+miden-protocol = { version = "=0.19.0", features = ["std"] }
+miden-standards = { version = "=0.19.0", features = ["std"] }
+miden-testing = { version = "=0.19.0", features = ["std"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [dev-dependencies]
-miden-tx = { version = "=0.18.0", features = ["std"] }
+miden-tx = { version = "=0.19.0", features = ["std"] }
 ```
 
 ```toml title="rust-toolchain.toml"

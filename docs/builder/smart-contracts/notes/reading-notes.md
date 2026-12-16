@@ -168,5 +168,5 @@ pub fn run(_arg: Word) {
 ```
 
 :::info Protocol reference
-The underlying MASM APIs: [`active_note`](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-protocol/asm/protocol/src/active_note.masm), [`input_note`](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-protocol/asm/protocol/src/input_note.masm).
+The underlying MASM APIs: [`active_note`](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/asm/protocol/src/active_note.masm), [`input_note`](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/asm/protocol/src/input_note.masm).
 :::

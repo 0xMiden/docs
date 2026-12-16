@@ -29,10 +29,23 @@ On Linux, make sure your user can run Docker commands without `sudo`, or prefix 
 
 ## Start a local node
 
-If you started the network with [midenup](../midenup.md#run-a-local-node), skip this source build. To build it yourself, clone the compatible node release into a directory named `miden-node`. The account export command below assumes this Compose project name, which gives the genesis volume the name `miden-node_node-data`.
+The local networks use the same host ports. If you started a node with [midenup](../midenup.md#run-a-local-node), stop it with `miden +testnet node down` before switching. Use the same channel you used to start it.
+
+With Docker Compose 2.34.0 or newer, run the packaged node directly:
 
 ```bash
-git clone --branch v0.18.3 --depth 1 https://github.com/0xMiden/node.git miden-node
+network=oci://ghcr.io/0xmiden/miden-local-network:v0.18.4
+docker compose -p miden-local -f "$network" up -d
+```
+
+Use `docker compose -p miden-local -f "$network" ps` to check the containers. Replace `ps` with `logs -f` to follow output or `down` to stop the network and keep its data. To receive private notes, [enable Note Transport](#private-note-delivery) on this stack. Use a fresh client store for a new genesis.
+
+### Build from source
+
+To build it yourself, clone the compatible node release into a directory named `miden-node`. The account export command below assumes this Compose project name, which gives the genesis volume the name `miden-node_node-data`.
+
+```bash
+git clone --branch v0.18.4 --depth 1 https://github.com/0xMiden/node.git miden-node
 cd miden-node
 
 make local-network-build
@@ -99,10 +112,10 @@ docker run --rm \
 Then configure the CLI for localhost and import the account:
 
 ```bash
-miden client init --local --network localhost
-miden client import distributor.genesis.mac
-miden client sync
-miden client account
+miden-client init --local --network localhost
+miden-client import distributor.genesis.mac
+miden-client sync
+miden-client account
 ```
 
 If you created a custom genesis config with more wallets or faucets, import each generated `.mac` file that your test needs.
@@ -126,7 +139,13 @@ await client.sync();
 
 ### Private note delivery
 
-If you used `miden node up`, run `miden +0.18.0 node down` to free the ports. Follow **Chain and private notes** in the [v0.18 local network instructions](versioned_docs/version-0.18/builder/migration/01-imports-dependencies.md#run-a-local-network) to start node v0.18.3 with the `note-transport` profile. This starts a separate chain, so use a new `storeName` in the browser and a fresh local CLI store.
+The RPC service alone does not deliver private notes. For the packaged network, run this in the same shell as the startup command:
+
+```bash
+docker compose -p miden-local -f "$network" --profile note-transport up -d
+```
+
+Use `--profile note-transport` with `down` as well to stop both services.
 
 For the source build, run this from the `miden-node` directory:
 
@@ -134,7 +153,7 @@ For the source build, run this from the `miden-node` directory:
 docker compose --profile note-transport up -d
 ```
 
-Then pass its browser-facing gRPC-Web URL. For a native client, pass `--note-transport-endpoint http://localhost:57292` to `miden client init`.
+Then pass its browser-facing gRPC-Web URL. For a native client, pass `--note-transport-endpoint http://localhost:57292` to `miden-client init`.
 
 ```typescript
 const client = await MidenClient.create({
@@ -159,6 +178,7 @@ export function LocalMidenApp({ children }: { children: ReactNode }) {
     <MidenProvider
       config={{
         rpcUrl: "http://rpc.localhost",
+        storeName: "miden-local-dev",
         prover: "local",
         noteTransportUrl: "http://ntl.localhost",
         autoSyncInterval: 15_000,
@@ -177,7 +197,7 @@ If the frontend itself runs inside Docker, `localhost` is the frontend container
 The miden-client integration test binary uses the same local network preset:
 
 ```bash
-git clone --branch v0.18.2 --depth 1 https://github.com/0xMiden/rust-sdk.git miden-rust-sdk
+git clone --branch v0.19.1 --depth 1 https://github.com/0xMiden/rust-sdk.git miden-rust-sdk
 cd miden-rust-sdk
 
 TEST_MIDEN_NETWORK=localhost \
@@ -196,23 +216,25 @@ For broader local runs, use the same `TEST_MIDEN_NETWORK=localhost` environment 
 
 ## Debug local failures
 
-Start with the local logs:
+For the packaged network, check the logs in the shell where you set `network`:
 
 ```bash
-make local-network-logs
+docker compose -p miden-local -f "$network" logs
 ```
+
+For a source build, run `make local-network-logs` from the `miden-node` directory.
 
 Then sync the client and inspect local transaction state:
 
 ```bash
-miden client sync
-miden client tx
+miden-client sync
+miden-client tx
 ```
 
 For network notes, query the node for the note processing status:
 
 ```bash
-miden client network-note-status <NOTE_ID>
+miden-client network-note-status <NOTE_ID>
 ```
 
 The status output includes the processing state, attempt count, latest error, and last attempt block when the node has those details.

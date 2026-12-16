@@ -10,6 +10,8 @@ Transaction-producing hooks handle execution, proving, and submission. `useMulti
 These examples assume the provider configuration from [Setup](./setup.md).
 For automatic delivery of private notes, configure its `noteTransportUrl` setting.
 
+Keep each call's promise when starting several mints, consumes or swaps. Only the latest call updates the displayed state. `reset()` clears that state without cancelling a submission. [Other hooks](../../../migration/06-transaction-changes.md#keep-the-promise-for-each-react-call), including `useSend`, reject overlapping calls.
+
 Two result-shape families show up across this page:
 
 **Transaction-producing hooks** (`useSend`, `useMultiSend`, `useMint`, `useConsume`, `useSwap`, `useTransaction`):

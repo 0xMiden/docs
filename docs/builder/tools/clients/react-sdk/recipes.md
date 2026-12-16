@@ -19,9 +19,9 @@ function SendButton({ from, to, assetId }: Props) {
 
   const handleSend = async () => {
     try {
-      await send({ from, to, assetId, amount: 100n });
+      await send({ from, to, assetId, amount: 100n, noteType: "public" });
     } catch (err) {
-      console.error("Send failed:", err);
+      console.error(err);
     }
   };
 
@@ -30,7 +30,9 @@ function SendButton({ from, to, assetId }: Props) {
       <button onClick={handleSend} disabled={isLoading}>
         {isLoading ? `${stage}…` : "Send"}
       </button>
-      {error && <p role="alert">{error.message}</p>}
+      {error && (
+        <p role="alert">{error.message} Check your transaction history before retrying.</p>
+      )}
     </>
   );
 }
@@ -67,7 +69,7 @@ import { useSend, useWaitForCommit } from "@miden-sdk/react";
 const { send } = useSend();
 const { waitForCommit } = useWaitForCommit();
 
-const result = await send({ from, to, assetId, amount: 100n });
+const result = await send({ from, to, assetId, amount: 100n, noteType: "public" });
 await waitForCommit(result.txId);
 ```
 
@@ -115,7 +117,7 @@ function CompoundFlow() {
 
 ## Separate stores for multiple signers
 
-`MidenProvider`'s config does not accept a `storeName` directly. Per-user isolation flows through the active signer: each `SignerContext.Provider` supplies its own `storeName` field, and `MidenProvider` reads that when initialising the underlying client. See the [Signers](./signers.md#custom-signer-providers) guide for a custom signer that picks a unique store name per connected user (typically the wallet address or a hash of it).
+For a local wallet, set `config.storeName` on `MidenProvider` to isolate each user and chain. A connected signer supplies its own `storeName` through `SignerContext.Provider`. See the [Signers](./signers.md#custom-signer-providers) guide for a custom signer that picks a unique store name per connected user (typically the wallet address or a hash of it).
 
 For apps that switch between several signers, use [`MultiSignerProvider` and `SignerSlot`](./signers.md#multisignerprovider). `MidenProvider` switches to the store associated with the active signer. Don't mount multiple `MidenProvider`s expecting independent clients: the React SDK state store is shared.
 
@@ -142,7 +144,7 @@ toBech32AccountId(hexAccountId);
 | `"Client not ready"` thrown by a hook | Component rendered before `MidenProvider` finished initializing. Guard with `useMiden().isReady` or render via `MidenProvider`'s `loadingComponent`. |
 | Transactions stuck in `"proving"` | Remote prover unreachable. Check `prover` config and network; consider `prover: { primary: "testnet", fallback: "local" }`. |
 | Notes not appearing after mint | Call `sync()` from `useSyncState()` or verify `autoSyncInterval` isn't `0`. |
-| Bech32 address has wrong prefix | `rpcUrl` doesn't match the network you intended. `"testnet"` → `mtst1...`, `"devnet"` → `mdev1...`. |
+| Bech32 address has wrong prefix | Check `network` and `rpcUrl`. For a Testnet proxy with an unrecognized hostname, set `network: "testnet"` for the `mtst1` prefix. |
 | WASM init fails in dev | Ensure your bundler serves `.wasm` with the `application/wasm` MIME type. Vite does this automatically; some custom setups don't. |
 | `"A send is already in progress"` | The same `useSend` instance received another call before the previous one completed. Disable the trigger with `isLoading` and `await` the previous call. |
 

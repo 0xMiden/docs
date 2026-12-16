@@ -52,9 +52,9 @@ path = "tests/my_test.rs"
 [dependencies]
 anyhow = "1.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-miden-protocol = "0.18"
-miden-standards = { version = "0.18", features = ["testing"] }
-miden-testing = "0.18"
+miden-protocol = "0.19"
+miden-standards = { version = "0.19", features = ["testing"] }
+miden-testing = "0.19"
 rand = "0.10"
 ```
 
@@ -66,42 +66,31 @@ pub mod helpers;
 
 ## Building Contracts for Tests
 
-Use the [contract toolchain](../../get-started/setup/installation.md#rust-project) to build contracts and then load the generated `.masp` artifact:
+Use the [contract toolchain](../../get-started/setup/installation.md#rust-project) to build contracts and then load the generated `.masp` artifact. Clear the host Cargo settings in the child process so rustup selects the nightly toolchain in `contracts/`.
 
 ```rust title="integration/src/helpers.rs"
-use std::{path::{Path, PathBuf}, process::Command};
+use std::{path::Path, process::Command};
 use anyhow::{bail, Context, Result};
 use miden_protocol::{assembly::Package, utils::serde::Deserializable};
 
 pub fn build_project_in_dir(dir: &Path, release: bool) -> Result<Package> {
-    let profile_dir = if release { "release" } else { "dev" };
-
-    let mut command = Command::new("miden");
-    command.arg("build");
-    if release {
-        command.arg("--release");
-    }
-
-    let status = command
+    let profile = if release { "release" } else { "debug" };
+    let output = Path::new("target/miden").join(profile).join("out.masp");
+    let status = Command::new("miden")
         .current_dir(dir)
+        .env_remove("CARGO")
+        .env_remove("RUSTUP_TOOLCHAIN")
+        .arg("build")
+        .arg(if release { "--release" } else { "--debug" })
+        .arg("-o")
+        .arg(&output)
         .status()
         .context("failed to run miden build")?;
     if !status.success() {
         bail!("miden build failed with {status}");
     }
 
-    let artifact_dir = dir.join("target/miden").join(profile_dir);
-    let mut artifacts = std::fs::read_dir(&artifact_dir)?
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| path.extension().is_some_and(|ext| ext == "masp"));
-    let artifact_path: PathBuf = artifacts
-        .next()
-        .context("miden build produced no MASP artifact")?;
-    if artifacts.next().is_some() {
-        bail!("expected one MASP artifact in {}", artifact_dir.display());
-    }
-
-    let package_bytes = std::fs::read(&artifact_path)?;
+    let package_bytes = std::fs::read(dir.join(output))?;
     Package::read_from_bytes(&package_bytes)
         .context("Failed to deserialize package")
 }
@@ -564,6 +553,8 @@ For a step-by-step walkthrough, see
 [Test Your Contract](../../get-started/your-first-smart-contract/test).
 
 ## Running Tests
+
+From the `integration/` directory, run:
 
 ```bash title=">_ Terminal"
 # Run all tests

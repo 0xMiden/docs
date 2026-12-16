@@ -26,6 +26,7 @@ integration/
 ├── src/
 │   ├── bin/                    # Executable scripts for onchain interactions
 │   │   └── increment_count.rs  # Script to deploy and increment counter
+│   ├── funding.rs              # Funds the counter and sender
 │   ├── helpers.rs              # Temporary helper file
 │   └── lib.rs                  # Exports helpers
 └── tests/                      # Integration tests
@@ -66,46 +67,41 @@ The script performs these key operations:
 2. **Builds both contract packages** (counter account and increment note)
 3. **Creates the counter account** with initial storage configuration
 4. **Creates a sender account** for publishing notes
-5. **Creates and publishes the increment note**
-6. **Consumes the note** to trigger the counter increment
+5. **Funds both accounts** by consuming their public payment notes
+6. **Creates and publishes the increment note**
+7. **Consumes the note** to trigger the counter increment
 
 ### Running the Script
 
-In `integration/src/helpers.rs`, use `Endpoint::localhost()` in `setup_client()`. Add `.with_component(BasicWallet)` to the `AccountBuilder` in `create_account_from_package()`. The helper already imports `BasicWallet`. This lets the counter receive the native fee tokens it needs. Add the shared [native-fee funding helper](../notes#bootstrap-native-fee-funding) to `integration/src/funding.rs` and export it from `integration/src/lib.rs`. In `increment_count.rs`, import it and add these calls immediately after creating `sender_account`, before building or publishing the increment note:
+Start the [local network](../../tools/clients/local-node-testing.md#start-a-local-node). In `integration/src/helpers.rs`, change `ClientBuilder::for_testnet()` to `ClientBuilder::for_localhost()` in `setup_client()`. Use a fresh workspace so the SQLite store belongs to this chain.
 
-```rust
-use integration::funding::fund_account;
-
-// Register each new account if the network requires an invitation, then fund it.
-fund_account(&mut client, sender_account.id()).await?;
-fund_account(&mut client, counter_account.id()).await?;
-```
-
-Keep the script running while you follow its funding prompts. Both accounts need native fee tokens for their transactions.
+The script prints the counter and sender IDs. Leave it running and [request a public funding note](../../tools/clients/local-node-testing.md#fund-an-account) for each ID from the local funding service, even if the prompt shows the Testnet faucet URL. The script discovers and consumes both notes before publishing the increment note.
 
 From the workspace root, set `MIDENUP_HOME` so the generated helper invokes `miden build`, then run the increment script:
 
 ```bash title=">_ Terminal"
 cd integration
 export MIDENUP_HOME="$(midenup show home)"
-cargo run --bin increment_count --release
+cargo run --bin increment_count --release --locked
 ```
 
 <details>
 <summary>Expected Output</summary>
 
 ```text
-Latest block: 1238402
-Account ID: V1(AccountIdV1 { suffix: 6091438912547090176, prefix: 14314767458661568337 })
-Sender account ID: "0x7d9c7007a5773c116bc58f9f28762b"
-Counter note hash: "0xa3642c5eb08d8298a2fb8ed7f268f13c4139771c77540768a7347c882f47ab4f"
-Note publish transaction ID: "0xfc190c8edbf972115cd5f00b22c8eac06c9515d0403b84ff697efa7093d6b8a7"
-Consume transaction ID: "0xa1aa7971e146710df74a674b7e99d1968bec8d2db1c4da6077a7e22843c92045"
+Latest block: 256
+Counter account ID: 0xb4ed52792dbf6c117b17d6f698a463
+Sender account ID: 0xb84f93447ac8cb911768d477a9162c
+...
+Counter note hash: "0x7c34ed2a0d79ac8eb5b4de63d1cf4f325286ebfad6b354c3f8577f8fd216308a"
+Note publish transaction ID: "0x15bbfe5bca55af94f06843b1ab0eea1b85064d831e323ac1a1ebcaa4b8e28c03"
+Consume transaction ID: "0x463a7945d29ce5f33b8601a6880b5957e1ab38844d2d5b1b976fa0ed9399c203"
+Verified committed counter value: 1
 ```
 
 </details>
 
-Wait for both transactions to commit on the local network before checking the updated count.
+The script waits for both transactions to commit and reads the count from the updated account.
 
 ### What Happens During Execution
 
@@ -176,7 +172,7 @@ Once we have the compiled packages, we convert them into deployable accounts and
 let counter_storage_slot = counter_storage_slot()?;
 let mut init_storage_data = InitStorageData::default();
 init_storage_data
-    .insert_map_entry(counter_storage_slot, COUNTER_STORAGE_KEY, 0_u64)
+    .insert_map_entry(counter_storage_slot.clone(), COUNTER_STORAGE_KEY, 0_u64)
     .context("Failed to seed counter storage")?;
 let counter_cfg = AccountCreationConfig {
     init_storage_data,

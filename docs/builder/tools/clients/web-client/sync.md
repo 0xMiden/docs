@@ -76,6 +76,8 @@ const feeFaucet = await client.feeFaucetId();
 
 ## Store backup and restore
 
+Opening an existing store upgrades its schema. Avoid calling React's `migrateStorage` on a version bump. It can clear every `MidenClientDB_` database on the origin, including other wallets.
+
 The standalone IndexedDB snapshot helpers are deprecated. Restore dumps only with a compatible schema. See [Browser IndexedDB](../../../migration/07-client-changes.md#browser-indexeddb) before changing SDK versions.
 
 ```typescript

@@ -59,7 +59,7 @@ In `frontend-template`, browser API instructions ship with the installed npm pac
 
 Keep those packages as the source for browser APIs. The optional [agent-tools bundle](tools.md) provides Rust, MASM, and protocol knowledge; it does not supply a duplicate frontend bundle.
 
-An install or `prepare` exit can hide a failed context sync. [Check package guides, pointers, and copied skills](#optional-automated-context-check) before relying on automatic guidance. The consumer checker targets stable v0.17, even when you are reading the separate Current/Next documentation channel.
+An install or `prepare` exit can hide a failed context sync. [Check package guides, pointers, and copied skills](#optional-automated-context-check) before relying on automatic guidance. Use an agent-tools checkout that matches the template.
 
 A useful first request:
 
@@ -67,11 +67,13 @@ A useful first request:
 
 ## Optional automated context check
 
-For a file-based context check, use Python 3.11+ and the [agent-tools](https://github.com/0xMiden/agent-tools) checker. If you do not already have its checkout, clone it beside agentic-template while your shell remains at the agentic-template root:
+For a file-based context check of this template, use Python 3.11+ and the [v0.17 agent-tools checker](https://github.com/0xMiden/agent-tools/tree/7b8d11034b90d7c5f392940826fc9b8eaf445694). If you do not already have its checkout, clone it beside agentic-template while your shell remains at the agentic-template root:
 
 ```bash
 git clone https://github.com/0xMiden/agent-tools.git ../agent-tools
 ```
+
+Check that `../agent-tools/release.json` still specifies `0.17`. If the default branch has moved on, use the linked revision for this template.
 
 Then check the installed template subprojects:
 
@@ -86,7 +88,7 @@ python3 ../agent-tools/scripts/agent_tools.py check-consumer \
 
 The Rust check reads `Cargo.lock` and `miden-toolchain.toml`. The Web check requires the installed dependencies from setup and compares exact declarations, resolved npm v2/v3 or Yarn v1 locks, guides/skills, copied skills, root guide pointers, and the `prepare` declaration. Its reference versions are core SDK `0.17.1` and React/Vite/initializer `0.17.0`; validate other versions or lock formats separately.
 
-Use `--agent claude` or `--agent cursor` for those environments. Claude needs either an `@AGENTS.md` import or the package-guide pointers directly in `CLAUDE.md`. The checker targets stable v0.17; `--docs-channel current` refers to unstable Current/Next and fails this release-context check.
+Use `--agent claude` or `--agent cursor` for those environments. Claude needs either an `@AGENTS.md` import or the package-guide pointers directly in `CLAUDE.md`. For the pinned template, `stable` describes the v0.17 release context. With a 0.19 project and matching agent-tools bundle, use `--docs-version 0.19 --docs-channel stable`. A `pending` docs status means the checker verified the project files only. Current/Next remains unstable.
 
 Its JSON deliberately leaves live docs, compiler execution, and hook execution unverified. A passing file check is not evidence that an agent loaded instructions or a hook ran. Installing the extra agent-tools skill bundle is optional and is not required to run this checker.
 

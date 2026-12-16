@@ -12,7 +12,7 @@ Use **Testnet** to learn, build, and test with test assets. Use **Mainnet** for 
 
 ## Network availability
 
-Public Testnet requires a [v0.19 client](../migration/index.md#quick-upgrade) to sync past the validator quorum change. For protocol 0.18, run [node 0.18.3 locally](./clients/local-node-testing.md). Node 0.18.4 implements protocol 0.19.
+Public Testnet requires a [v0.19 client](../migration/index.md#quick-upgrade) to sync past the validator quorum change. [Node 0.18.4](./clients/local-node-testing.md) runs protocol 0.19 locally.
 
 | | Testnet | Mainnet |
 | --- | --- | --- |
@@ -39,14 +39,14 @@ The Rust and Web SDKs define a Mainnet RPC preset (`https://rpc.mainnet.miden.io
 
 ## Set up Testnet explicitly
 
-Check `miden client --version` against the requirement above. Use `midenup install testnet` and `midenup override testnet` only when the [manifest](https://0xmiden.github.io/midenup/v3/manifest.json) lists a compatible client for that alias. In a fresh directory, create a local client configuration rather than reusing a global store:
+[Check the Testnet CLI](../migration/01-imports-dependencies.md#check-the-testnet-cli). The commands below use the standalone client. In a fresh directory, create a local client configuration rather than reusing a global store:
 
 ```bash
 mkdir miden-testnet
 cd miden-testnet
-miden client init --local --network testnet \
+miden-client init --local --network testnet \
   --note-transport-endpoint https://transport.testnet.miden.io
-miden client sync
+miden-client sync
 ```
 
 The CLI writes `.miden/miden-client.toml`, a local SQLite store, and keystore. Inspect the RPC, transport, store paths, and proving settings before creating or funding an account. Proving defaults to local; add `--remote-prover-endpoint https://tx-prover.testnet.miden.io` to initialization if you intentionally choose remote proving.
@@ -65,7 +65,7 @@ const client = await MidenClient.create({
 });
 ```
 
-The Rust and Web SDK 0.18.2 sources map their Testnet transport default to `https://transport.miden.io`; the live dashboard lists `https://transport.testnet.miden.io`. These examples select the dashboard URL explicitly. Recheck defaults when changing SDK versions.
+The Rust client and Web SDK 0.19.1 sources map their Testnet transport default to `https://transport.miden.io`; the live dashboard lists `https://transport.testnet.miden.io`. These examples select the dashboard URL explicitly. Recheck defaults when changing SDK versions.
 
 ## Account access and funding
 
@@ -83,6 +83,6 @@ Registration, funding, and onchain publication are distinct steps. The node may 
 
 ## Verification sources
 
-- [Pinned Rust client endpoint definitions](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/crates/rust-client/src/rpc/endpoint.rs), [CLI initialization](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/bin/miden-cli/src/commands/init.rs), [transport presets](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/crates/rust-client/src/note_transport/mod.rs), and [registration behavior](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/crates/rust-client/src/rpc/mod.rs).
-- [Web SDK client configuration](https://github.com/0xMiden/web-sdk/blob/v0.18.2/crates/web-client/js/client.js).
+- [Pinned Rust client endpoint definitions](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/rpc/endpoint.rs), [CLI initialization](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/bin/miden-cli/src/commands/init.rs), [transport presets](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/note_transport/mod.rs), and [registration behavior](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/rpc/mod.rs).
+- [Web SDK client configuration](https://github.com/0xMiden/web-sdk/blob/v0.19.1/crates/web-client/js/client.js).
 - [Testnet service status](https://status.testnet.miden.io/) for service health, versions, and native asset. Health observations are time-specific, and this guide does not certify Mainnet launch readiness.

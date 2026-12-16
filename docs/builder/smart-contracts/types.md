@@ -256,7 +256,7 @@ let is_present = miden::active_account::has_asset(asset_id);
 On the client / host side, `miden-protocol` exposes `Asset` as an `AssetId` plus an `AssetValue`, with `id()` / `value()` / `to_id_word()` / `to_value_word()` / `from_id_and_value_words()` helpers. Inside a Rust contract the SDK exposes the two-word struct shown above, with `value` still a `Word`.
 :::
 
-See the protocol definitions of [Asset](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-protocol/src/asset/mod.rs) and [AssetId](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-protocol/src/asset/vault/asset_id.rs) for the host types and encoding rules.
+See the protocol definitions of [Asset](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/src/asset/mod.rs) and [AssetId](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/src/asset/vault/asset_id.rs) for the host types and encoding rules.
 
 ## AccountId
 
