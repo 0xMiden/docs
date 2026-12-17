@@ -1,6 +1,7 @@
 // Rendered docs-shell regressions. Mobile coverage is viewport emulation.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const stableVersion = require('../versions.json')[0];
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.PREVIEW_URL || 'http://127.0.0.1:4187';
 const dir = process.env.DOCS_UI_SCREENSHOT_DIR || '../qa-layout';
@@ -127,11 +128,12 @@ fs.mkdirSync(dir, {recursive: true});
       await check(`${width}px ${mode} stable/current header, Build and actual search navigation`, async () => {
         for (const version of ['stable', 'current']) {
           await page.getByLabel('Setup documentation version').selectOption(version);
-          await page.waitForFunction(version => document.querySelector('.dsla-search-field').dataset.tags.includes(version === 'current' ? 'docs-default-current' : 'docs-default-0.17'), version);
+          const tag = version === 'current' ? 'docs-default-current' : `docs-default-${stableVersion}`;
+          await page.waitForFunction(tag => document.querySelector('.dsla-search-field').dataset.tags.includes(tag), tag);
           const href = await page.locator('.navbar__link').filter({hasText:/^Build$/}).getAttribute('href');
           assert.equal(href.includes('/next/'), version === 'current');
           const label = await page.locator('.navbar__item.dropdown > .navbar__link').first().textContent();
-          assert(version === 'current' ? /next|unstable|current/i.test(label) : /0\.17/.test(label), label);
+          assert(version === 'current' ? /next|unstable|current/i.test(label) : label.includes(stableVersion), label);
           await page.getByRole('button', {name:'Search documentation', exact:true}).click();
           await page.locator('.aa-DetachedContainer .aa-Input').fill('agentic');
           const first = page.locator('.aa-ItemLink[href*="/builder/agentic"]').first(); await first.waitFor();

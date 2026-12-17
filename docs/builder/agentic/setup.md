@@ -1,7 +1,7 @@
 ---
 title: "Set up agentic-template"
 sidebar_label: "Set up agentic-template"
-description: "Prepare prerequisites, recursively clone the official agentic-template workspace, and install its pinned toolchain and dependencies."
+description: "Prepare prerequisites, clone the official agentic-template workspace and its submodules, and install its pinned toolchain and dependencies."
 ---
 
 # Set up agentic-template
@@ -27,19 +27,18 @@ See [Miden toolchain installation](../get-started/setup/installation.md) for too
 From the directory where you keep projects:
 
 ```bash
-git clone --recurse-submodules https://github.com/0xMiden/agentic-template
+git clone https://github.com/0xMiden/agentic-template
 cd agentic-template
 ```
 
-Keep this shell at the workspace root for the rest of the journey. The clone initializes `project-template` and `frontend-template` at their checked-in commits.
-
-For an existing clone that is missing its submodules, run this from its root before setup:
+From the workspace root, select the revision for this guide and initialize its submodules. For an existing clone, start here.
 
 ```bash
+git switch --detach a95753e1724528209078c6b634d9af6355f56ecf
 git submodule update --init --recursive
 ```
 
-This initializes the recorded commits. Do not advance submodules to another branch during onboarding.
+Keep this shell at the workspace root for the rest of the journey. Leave `project-template` and `frontend-template` at the commits recorded by the workspace.
 
 ## Review and run setup
 

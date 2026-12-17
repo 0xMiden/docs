@@ -209,7 +209,7 @@ const { send, stage, isLoading, error } = useSend();
 return (
   <>
     <button
-      onClick={() => send({ from, to, assetId, amount: 100n })}
+      onClick={() => send({ from, to, assetId, amount: 100n, noteType: "public" })}
       disabled={isLoading}
     >
       {isLoading ? `${stage}…` : "Send"}

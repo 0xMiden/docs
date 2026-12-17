@@ -192,10 +192,11 @@ This tutorial covers the following Miden Rust compiler features:
 
 ## Source Code
 
-The complete source code for this tutorial is available in the [examples/miden-bank](https://github.com/0xMiden/tutorials/tree/main/examples/miden-bank) directory. Clone the repository from the directory where you want to create your project.
+The complete source code for this tutorial is available in the [examples/miden-bank](https://github.com/0xMiden/tutorials/tree/1014567eb5f3bddfd72bcd258a0d94fb25c31a50/examples/miden-bank) directory. Clone the repository from the directory where you want to create your project.
 
 ```bash title=">_ Terminal"
 git clone https://github.com/0xMiden/tutorials.git
+git -C tutorials switch --detach 1014567eb5f3bddfd72bcd258a0d94fb25c31a50
 ```
 
 ## Supplementary Guides
@@ -212,6 +213,6 @@ If you get stuck during this tutorial:
 
 - Check the [Miden Docs](https://docs.miden.xyz) for detailed technical references
 - Join the [Build On Miden](https://t.me/BuildOnMiden) Telegram community for support
-- Review the complete code in the [examples/miden-bank](https://github.com/0xMiden/tutorials/tree/main/examples/miden-bank) directory
+- Review the complete code in the [examples/miden-bank](https://github.com/0xMiden/tutorials/tree/1014567eb5f3bddfd72bcd258a0d94fb25c31a50/examples/miden-bank) directory
 
 Ready to build your first Miden banking application? Let's get started with [Part 0: Project Setup](./00-project-setup.md)!

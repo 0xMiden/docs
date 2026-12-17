@@ -34,7 +34,7 @@ The three guide checkers also verify the SHA-256 hashes of the v0.17 and v0.18 p
 When changing MASM navigation, the landing page, sidebars, or Docusaurus configuration, also build the site and check the generated sidebar order and landing-page pagination in Next and every release since v0.17:
 
 ```bash
-npm run prepare:docs -- --snapshot 0.18
+npm run prepare:docs -- --snapshot 0.19
 npm run build
 npm run check:masm-navigation
 ```

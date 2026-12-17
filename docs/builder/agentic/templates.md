@@ -6,7 +6,7 @@ description: "After agentic-template setup, verify source pins, installed tools,
 
 # Check your setup
 
-Complete [Set up agentic-template](setup.md) first, including the recursive clone and installer. The checks below assume that workspace and its dependencies exist. Run commands from its root unless a different directory is shown.
+Complete [Set up agentic-template](setup.md) first, including the submodules and installer. The checks below assume that workspace and its dependencies exist. Run commands from its root unless a different directory is shown.
 
 ## Check the release
 
@@ -73,11 +73,10 @@ For a file-based context check of this template, use Python 3.11+ and the [v0.19
 git clone https://github.com/0xMiden/agent-tools.git ../agent-tools
 ```
 
-Check that `../agent-tools/release.json` specifies `0.19`. If the default branch has moved on, use the linked revision for this template.
-
-Then check the installed template subprojects:
+Select the matching checker revision, then check the installed template subprojects:
 
 ```bash
+git -C ../agent-tools switch --detach b746c50e25bb027bc78ab7510e2a9bc2c15b44a9
 python3 ../agent-tools/scripts/agent_tools.py check-consumer \
   --project project-template --profile rust \
   --docs-version 0.19 --docs-channel stable
