@@ -1,63 +1,43 @@
 ---
 sidebar_position: 3
 title: "Account Changes"
-description: "Migrate GetAccount and public foreign account requests, and read Web SDK key commitments with the right API."
+description: "Set the address network for custom RPC URLs, handle missing keys and reuse account arguments."
 ---
 
 # Account changes
 
-## Move the account ID into the RPC request
+## Set the address network for a custom RPC
 
-In v0.17 the account ID and the request were separate arguments. The request itself carried the storage and vault options.
+A React app using an RPC URL without a recognizable network name used to display the hex account ID. It now formats a Mainnet address (`mm1…`). If your proxy serves Testnet, set `network` in the config you pass to `MidenProvider`.
 
-```rust title="v0.17"
-let request = GetAccountRequest::new()
-    .with_storage(StorageMapFetch::All)
-    .with_vault(VaultFetch::Always);
-let (block, proof) = rpc.get_account(id, request).await?;
+```ts
+import type { MidenConfig } from "@miden-sdk/react";
+
+function testnetConfig(rpcUrl: string): MidenConfig {
+  return { rpcUrl, network: "testnet" };
+}
 ```
 
-In v0.18, construct the request with the ID and group the two policies in `AccountFetch`. `GetAccountRequest` no longer implements `Default`.
+Check for a Testnet address starting with `mtst1`. An explicit `network` overrides [address prefix inference](https://github.com/0xMiden/web-sdk/blob/v0.19.1/packages/react-sdk/src/utils/network.ts). The client still connects to `rpcUrl`. Recognized Testnet, Devnet and localhost endpoints retain their previous prefixes.
 
-```rust title="v0.18"
-use miden_client::rpc::domain::account::{
-    AccountFetch, GetAccountRequest, StorageMapFetch, VaultFetch,
-};
+If your app switches networks or changes private data permissions, check the props on `WalletProvider` before connecting. In v0.19.1, `useWallet().connect()` uses the current props. Previously it could use the network and permissions from when you selected the wallet.
 
-let fetch = AccountFetch::new()
-    .with_storage(StorageMapFetch::All)
-    .with_vault(VaultFetch::Always);
-let request = GetAccountRequest::new(id).with_fetch(fetch);
-let (block, proof) = rpc.get_account(request).await?;
+## Handle a missing key
+
+In v0.19.1, `client.keystore.get(commitment)` returns `null` for a missing key in both the browser and Node.js. Check the result and let storage errors propagate.
+
+```ts
+import type { MidenClient, Word } from "@miden-sdk/miden-sdk";
+
+async function hasLocalKey(client: MidenClient, commitment: Word) {
+  return (await client.keystore.get(commitment)) !== null;
+}
 ```
 
-For a minimal read, use `GetAccountRequest::new(id)` alone. Both policies default to `Skip`. A public account still includes the storage header. For a full account, call `rpc.get_account_details(id).await?`. This returns `None` for a private account.
+In [v0.19.0](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.0), the browser already returned `null`, but Node.js still threw `Auth not found for account`. In [v0.19.1](https://github.com/0xMiden/web-sdk/blob/v0.19.1/crates/web-client/js/resources/keystore.js), `client.keystore.getAccountId(commitment)` also returns `null` when no account matches. Replace strict checks for `undefined`.
 
-If you convert gRPC responses yourself, pass `&fetch` to `AccountDetails::into_domain` so it can check the returned proofs. Update exhaustive matches on `GetAccountError`. Code 6 now yields `StorageSlotNotFound` and code 7 yields `StorageSlotNotMap`. Check the slot name in the first case and request map entries only from a map slot in the second. [Tagged RPC request types](https://github.com/0xMiden/rust-sdk/blob/v0.18.2/crates/rust-client/src/rpc/domain/account.rs)
+## Reuse account arguments in the browser
 
-## Declare what a public foreign account needs
+If you reconstructed an `AccountId` before every call to `notes.listConsumable`, `notes.listAvailable`, `transactions.consumeAll` or `accounts.export`, you can now reuse it. Previously, passing a freed ID to `listConsumable` could return notes for every account. Check the results of repeated calls with two accounts in the store.
 
-A v0.17 transaction passed `AccountStorageRequirements` directly to `ForeignAccount::public(id, slots)`. To keep fetching those slots and the vault up front, wrap the old requirements in `StorageMapFetch::Slots`.
-
-```rust title="v0.18"
-use miden_client::rpc::domain::account::{AccountFetch, StorageMapFetch, VaultFetch};
-use miden_client::transaction::ForeignAccount;
-
-let fetch = AccountFetch::new()
-    .with_storage(StorageMapFetch::Slots(slots))
-    .with_vault(VaultFetch::Always);
-let foreign = ForeignAccount::public(id, fetch)?;
-```
-
-**Watch the default.** A public foreign account used to fetch its vault up front. Passing `AccountFetch::new()` alone now skips it. The new `foreign.fetch()` accessor returns `Some(&AccountFetch)` for a public declaration and `None` for a private one. It replaces `storage_slot_requirements()`.
-
-A tracked public account can supply its inputs from the store at the sync height. The client fetches a missing witness and resolves skipped assets or storage keys on demand. For a known set of assets, see [vault proofs](./05-asset-vault-faucet.md). Rebuild saved transaction requests that contain a public foreign account declaration because its binary encoding changed. [Rust client v0.18.0 release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.18.0)
-
-## Read Web SDK key commitments
-
-`account.getPublicKeyCommitments()` now throws if the SDK cannot identify exactly one standard auth component. A catch handler that treats this as “the account has no keys” can hide a custom auth layout or a mismatch between the component and SDK versions.
-
-- For the keys your client holds locally, use `await client.keystore.getCommitments(account.id())`.
-- For the keys authorized **on chain**, read a custom component through the package that defines its storage layout. For a standard component, use an SDK built against the matching standards revision.
-
-[Web SDK v0.18.0 release](https://github.com/0xMiden/web-sdk/releases/tag/v0.18.0)
+[`ForeignAccount.public`](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.0) also borrows its `AccountStorageRequirements`. Repeated program executions can reuse the same `foreignAccounts` entries. In v0.19.1 you can also reuse a `Word` after passing it to `Signature.toPreparedSignature` or `AccountCode.hasProcedure`.

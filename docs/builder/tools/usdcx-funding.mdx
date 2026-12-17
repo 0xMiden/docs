@@ -54,7 +54,7 @@ The wallet uses a conservative automatic-claim threshold of `30 × verification_
 
 ### Amounts
 
-USDC and this USDCx implementation use **six decimals**: `1 USDCx = 1,000,000` base units, and `0.01 USDCx = 10,000` base units. The [amount encoding](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-usdcx/src/xreserve/encoding/amount.rs) preserves these units without decimal rescaling.
+USDC and this USDCx implementation use **six decimals**: `1 USDCx = 1,000,000` base units, and `0.01 USDCx = 10,000` base units. The [amount encoding](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-usdcx/src/xreserve/encoding/amount.rs) preserves these units without decimal rescaling.
 
 Use integer base units for amounts and fees. Reject excess decimal precision instead of rounding silently.
 
@@ -141,7 +141,7 @@ The fee asset, verification base fee, minimum burn, supply cap, provider charges
 
 The amount type's maximum (`2^63 − 2^31` base units) is a type limit, not an approved deposit limit. The minimum burn is at least one base unit, but administrators can raise it.
 
-The wallet uses empty hook data. For custom deposits, check the matching release's hook-data transport capacity before locking funds. See [faucet configuration](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-usdcx/src/account/xreserve/builder/mod.rs) and [withdrawal validation](https://github.com/0xMiden/wallet/blob/a013fc15e5523bd3facd8e34ad6f24fca7be2796/src/lib/usdcx/withdrawal.ts).
+The wallet uses empty hook data. For custom deposits, check the matching release's hook-data transport capacity before locking funds. See [faucet configuration](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-usdcx/src/account/xreserve/builder/mod.rs) and [withdrawal validation](https://github.com/0xMiden/wallet/blob/a013fc15e5523bd3facd8e34ad6f24fca7be2796/src/lib/usdcx/withdrawal.ts).
 
 </details>
 

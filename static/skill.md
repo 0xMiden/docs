@@ -7,23 +7,23 @@ description: >
 compatibility: Designed for AI coding assistants.
 metadata:
   author: 0xMiden
-  docs_default: "0.17 (latest stable)"
-  docs_next: "0.18 (unstable)"
-  latest_stable: "0.17"
+  docs_default: "0.19 (latest stable)"
+  docs_next: "Next (unstable)"
+  latest_stable: "0.19"
 ---
 
 # Miden Protocol Skill
 
 ## Version Awareness
 
-- The default docs at `https://docs.miden.xyz/` are the latest stable docs, currently **0.17**.
-- The next-release docs are under `https://docs.miden.xyz/next/...` routes and cover **0.18** (unstable).
+- The default docs at `https://docs.miden.xyz/` are the latest stable docs, currently **0.19**.
+- The docs under `https://docs.miden.xyz/next/...` track current development and are unstable.
 - If a user asks about released behavior, check the matching versioned docs and release tag before answering.
 - If a user asks about current development, use `/next/builder/` or `/next/reference/` reference docs and the relevant source repository branch.
 
 ## What Is Miden
 
-Miden is a privacy-preserving blockchain where accounts are programmable smart contracts and users execute and prove transactions locally. Accounts communicate asynchronously through programmable notes. Private account and note data stays with the client unless a developer deliberately chooses public accounts or notes.
+Miden is a privacy-preserving blockchain where accounts are programmable smart contracts and users execute and prove transactions locally. Accounts communicate asynchronously through programmable notes. Private account state and private note details stay offchain. The standard Note Transport service receives note details without end-to-end encryption.
 
 ## Key Mental Model Shifts
 
@@ -57,7 +57,8 @@ Miden is a privacy-preserving blockchain where accounts are programmable smart c
 - Web SDK: https://docs.miden.xyz/builder/tools/clients/web-client/
 - React SDK: https://docs.miden.xyz/builder/tools/clients/react-sdk/
 - Tutorials: https://docs.miden.xyz/builder/tutorials/
-- Migration guide (0.17 to 0.18): https://docs.miden.xyz/next/builder/migration/
+- Migration guide (0.18 to 0.19): https://docs.miden.xyz/builder/migration/
+- Previous migration guide (0.17 to 0.18): https://docs.miden.xyz/0.18/builder/migration/
 - Guardian docs: https://docs.miden.xyz/builder/miden-guardian/
 
 ## Reference Map
@@ -94,7 +95,7 @@ Miden is a privacy-preserving blockchain where accounts are programmable smart c
 - Do not cite a GitHub blob URL unless the referenced file still exists at that branch or tag.
 - Do not assume `/next/*` behavior has been released. Use the default docs for latest stable behavior.
 - For Web SDK and React SDK code, verify names against the shipped npm types when possible.
-- For network account and network note behavior, verify against the node version being discussed; use node 0.18.3 for protocol 0.18. Public Testnet requires a 0.19 client.
+- For network account and network note behavior, verify against the node version being discussed; use node 0.18.3 for protocol 0.18 and 0.18.4 for protocol 0.19. Public Testnet requires a 0.19 client.
 - For MASM import and assembler behavior, check `miden-vm` and protocol library docs together.
 
 ## Answering Guidance

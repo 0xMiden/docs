@@ -1,9 +1,9 @@
 # Miden Documentation
 
-> Miden is a privacy-preserving blockchain where users execute and prove transactions locally. Accounts are programmable smart contracts, notes are programmable messages, and private state stays client-side unless a developer opts for public accounts or notes.
+> Miden is a privacy-preserving blockchain where users execute and prove transactions locally. Accounts are programmable smart contracts, and notes are programmable messages. Private account state and private note details stay offchain. The standard Note Transport service can read the private notes it delivers.
 
-- [Docs home](https://docs.miden.xyz/): Latest stable docs, currently 0.17.
-- [Next / unstable builder docs](https://docs.miden.xyz/next/builder/): Current development builder docs for 0.18.
+- [Docs home](https://docs.miden.xyz/): Latest stable docs, currently 0.19.
+- [Next / unstable builder docs](https://docs.miden.xyz/next/builder/): Current development guides.
 - [Next / unstable reference](https://docs.miden.xyz/next/reference/): Current development protocol, VM, node, and compiler docs.
 - [Agent skill](https://docs.miden.xyz/skill.md): Compact Miden context for AI coding assistants.
 - [GitHub organization](https://github.com/0xMiden): Source repositories.
@@ -46,8 +46,8 @@
 - [Testing Helpers](https://docs.miden.xyz/builder/tutorials/helpers/testing): Testing patterns for Miden applications.
 - [Debugging Helpers](https://docs.miden.xyz/builder/tutorials/helpers/debugging): Debugging transaction and MASM failures.
 - [Common Pitfalls](https://docs.miden.xyz/builder/tutorials/helpers/pitfalls): Practical issues developers hit while building.
-- [Migration Guide](https://docs.miden.xyz/builder/migration/): Upgrade from 0.16 to 0.17.
-- [Next migration guide](https://docs.miden.xyz/next/builder/migration/): Upgrade from 0.17 to 0.18.
+- [Migration Guide](https://docs.miden.xyz/builder/migration/): Upgrade from 0.18 to 0.19.
+- [Previous migration guide](https://docs.miden.xyz/0.18/builder/migration/): Upgrade from 0.17 to 0.18.
 
 ## Guardian and Application Patterns
 

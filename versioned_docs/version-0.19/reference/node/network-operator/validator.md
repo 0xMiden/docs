@@ -1,0 +1,383 @@
+---
+title: "Validator"
+sidebar_position: 5
+---
+
+# Validator
+
+The validator provides independent verification of Miden blocks before they can be committed. On official networks, it
+is operated by a separate entity from the network operator. Network operators configure their sequencer to use the
+official validator endpoint rather than running their own validator for that network.
+
+For unofficial or private networks, this separation matters less and the validator can be run as an internal service. It
+should not be exposed publicly.
+
+A validator stores the blocks it signs and can fetch missed blocks from a full node. These backups can help recover
+committed block data if the sequencer or full-node replicas lose data. A block imported during catch-up can supply
+signatures for recovery. At least one backup must also have retained the proving inputs for that block. While streaming
+a backup, the validator continues accepting proven transactions. Block signing, catch-up, and changes to the pending
+validator quorum resume after the stream closes.
+
+The validator is also a temporary training-wheels layer while the proof and VM systems mature. It receives the private
+inputs needed to independently check proposed blocks, which gives the network another place to detect bugs before a
+block is committed. Those inputs arrive encrypted against the shared transaction encryption key, so the validator is the
+only component that can read them, and submissions that are not encrypted are rejected.
+
+## Storage and Snapshots
+
+Validator storage includes signed blocks and their proving inputs for [sequencer recovery](./recovery.md).
+Set `--proving-input-retention-blocks` to cover the number of recent blocks you need for recovery. Older inputs are
+pruned even if their blocks still need a proof.
+
+Before relying on these backups for failover, coordinate with the sequencer operator to verify that they meet the
+[recovery prerequisites](./recovery.md#prerequisites). Retaining a signed block does not guarantee that its
+proving inputs are available; recovery requires usable inputs for each block that still needs a proof.
+
+For backups while the validator is running, take a consistent volume snapshot of the complete data directory, including
+the database and its write-ahead log (WAL). Keep the signing and storage keys available as well; restoring the data
+directory alone is not sufficient to restart the validator.
+
+For storage compatibility and migration procedures, see
+[Upgrades and Migrations](./upgrades-and-migrations.md).
+
+## Changing the chain's validator quorum
+
+You can change how many validator signatures are required per block. Operators can register the change at different
+times. The transition block needs enough signatures to satisfy the quorum in its parent header.
+
+Set `VALIDATOR_ADMIN_URL` to your running validator's [private admin URL](#administration-api), or pass `--admin-url` to
+the command. Save its quorum settings to `change.json`.
+
+```bash
+export VALIDATOR_ADMIN_URL=http://127.0.0.1:50102
+miden-validator validator-config status > change.json
+```
+
+Review the active quorum and any existing pending change. Set `pending` to the agreed quorum, between one and the number
+of validators. This example changes the quorum from three to two.
+
+```json
+{ "active": 3, "pending": 2 }
+```
+
+Each participating operator should review the same file and register it on their validator.
+
+```bash
+miden-validator validator-config register change.json
+```
+
+A successful registration survives a restart. Your validator will continue signing blocks with the active configuration.
+If registration returns a conflict, run `status` again. The active quorum may have changed, or a different change may be
+pending. Once enough validators have registered the change, the sequencer operator can
+[register it on the sequencer](./sequencer.md#changing-the-chains-validator-quorum).
+
+The latest non-genesis block can be replaced, including after catch-up. While it contains the transition, `status` keeps
+the previous quorum under `active` and the registered change under `pending`. Signing or importing a valid child
+confirms the transition, moves its quorum to `active`, and clears any change registered against the previous quorum.
+Check with the sequencer to confirm the transition block was committed. Register any subsequent change after the new
+quorum appears under `active`.
+
+### Cancel a pending change
+
+On each validator where you registered the change, cancel it with the same file.
+
+```bash
+miden-validator validator-config cancel change.json
+```
+
+Success confirms that the validator cancelled the change in the file. If the validator has already signed the
+transition, cancellation returns a conflict. The sequencer can replace that block with one retaining the previous
+quorum, after which you can retry cancellation. If the validator has signed a child of the transition, `cancel` reports
+that the quorum is already active.
+
+For other conflicts, run `status` to see which change, if any, is pending.
+
+## Storage Key Setup
+
+The distributed key generation (DKG) ceremony creates the key material used to protect stored private inputs. Every
+validator must participate, and each produces its own private bundle for starting the validator service.
+
+Validators compare ceremony transcript commitments and abort on a mismatch, including when a participant sends
+conflicting contributions to different peers (equivocation).
+
+Completion requires every configured validator. Any participant can prevent completion by withholding messages or
+sending conflicting contributions. Run the ceremony with validators you trust to cooperate; it cannot exclude a faulty
+participant and continue with a smaller set.
+
+The threshold determines how many validators must cooperate to decrypt stored data, not how many must join the ceremony.
+A threshold of `t` lets any `t` validators decrypt a stored record; fewer validators cannot.
+
+This procedure supports initial storage-key setup only. Storage-key rotation and validator-set changes are not yet
+supported. Keep each validator's bundle for as long as stored records may need to be decrypted.
+
+Before starting, all operators must agree on the participating validators, threshold, and storage-key epoch. Exchange
+validator public keys through a trusted channel. The ceremony uses these keys to authenticate peers and does not require
+a genesis block. For initial network setup, use the same validator keys as the network's genesis configuration.
+
+Generate a persistent Iroh endpoint identity for each validator:
+
+```bash
+miden-validator privacy dkg generate-endpoint --output-file endpoint.secret
+```
+
+Keep the endpoint secret private and share the printed public endpoint ID with the other operators. Reuse the endpoint
+secret across ceremonies.
+
+Run the following command for each validator using its own signing key. Repeat `--peer` once per other validator, with
+that validator's public key followed by its endpoint ID. Do not include the local validator. This example opts into n0's
+public Iroh relays and address discovery, so no peer socket addresses are needed. The public relays are intended for
+development and testing; do not rely on them for guaranteed production availability.
+
+```bash
+miden-validator privacy dkg participate \
+  --endpoint-secret endpoint.secret \
+  --enable-public-relay \
+  --peer <other-validator-public-key> <other-validator-endpoint-id> \
+  --peer <another-validator-public-key> <another-validator-endpoint-id> \
+  --threshold 2 \
+  --epoch <32-byte-hex-epoch> \
+  --signing-key.kms-id <validator-kms-key-id> \
+  --output-file storage-key.bundle
+```
+
+For a local or private network with direct UDP connectivity, omit `--enable-public-relay`. Set a local listening address
+with `--bind-address <IP:PORT>` and supply each peer as `--peer <PUBLIC_KEY> <ENDPOINT_ID>@<IP:PORT>`. For example,
+local participants can listen on `127.0.0.1:9001` and `127.0.0.1:9002`. This mode uses no public relay or address
+discovery and works without internet access. IPv6 peer addresses use brackets, such as `<ENDPOINT_ID>@[::1]:9002`.
+
+Validators can start at different times; the ceremony waits for all participants to join. The entire ceremony must
+finish within `--timeout`, which defaults to `30m`. For a single validator, omit `--peer` and use `--threshold 1`.
+
+The command reports success only after every validator confirms it has saved its bundle. Only then is the bundle safe to
+use. Each bundle belongs to one validator and must remain private.
+
+A failed or timed-out ceremony cannot resume. Do not use any bundles from that attempt. Restart the ceremony with all
+participants and new output paths, reusing the endpoint secrets.
+
+## Start
+
+Pass the bundle produced for this validator using `--storage-key.file <FILE>` or `MIDEN_VALIDATOR_STORAGE_KEY_FILE`. The
+validator will not start without a valid bundle. To use a text-only secret store, base64-encode the bundle for upload
+and decode it back to the original bytes before loading it.
+
+```bash
+miden-validator start \
+  --recovery.url https://your-full-node.example:57291 \
+  --listen 0.0.0.0:50101 \
+  --data-directory validator-data \
+  --storage-key.file storage-key.bundle \
+  --signing-key.kms-id <validator-kms-key-id> \
+  --encryption-key.kms-ciphertext <encryption-key-ciphertext-base64>
+```
+
+A signing key is required — the validator has no default key. Pass either a hex-encoded secret (`--signing-key.hex`) or
+a KMS key ID (`--signing-key.kms-id`). For local development, `miden-validator keygen` generates a fresh key-pair;
+production deployments should use KMS-backed signing.
+
+In addition to its signing key, every validator holds the shared transaction encryption key, configured with
+`--encryption-key.hex` or `MIDEN_VALIDATOR_ENCRYPTION_KEY` (`keygen` generates one alongside the signing key-pair).
+Unlike the signing key, this value must be identical across every validator in the set.
+
+Production deployments should not pass the secret in plaintext. Instead, wrap it with a symmetric AWS KMS key
+(`aws kms encrypt`) and pass the resulting base64 ciphertext blob unchanged via `--encryption-key.kms-ciphertext` or
+`MIDEN_VALIDATOR_ENCRYPTION_KEY_KMS_CIPHERTEXT`. The validator recovers the key material at startup with `kms:Decrypt`,
+so its AWS identity needs that permission on the wrapping key. Note that, unlike KMS-backed signing, the decrypted
+encryption key is held in validator memory: AWS KMS cannot perform X25519 key agreement itself, so envelope encryption
+is the supported provisioning path.
+
+Each validator must run inside its trusted execution environment. If transaction proving uses a remote prover, that
+prover also receives the plaintext inputs and must run inside the same trusted boundary.
+
+After validation, the validator stores only the transaction ID and the threshold-encrypted record. It does not store the
+client ciphertext.
+
+Use `miden-validator start --help` for the complete current option list.
+
+## Catch up after missing blocks
+
+Validator startup requires `--recovery.url` or `MIDEN_VALIDATOR_RECOVERY_URL`. The endpoint can be offline at startup.
+Use a trusted full node on the same network. It supplies the committed branch when more than one block has enough
+signatures. The validator verifies each block against its parent and the quorum active at that height.
+
+A signing request that reveals a missing parent starts catch-up. The validator reports `RECOVERING`, returns
+`UNAVAILABLE` for signing, and continues accepting proven transactions. If the full node advances during catch-up, the
+validator keeps importing blocks until it reaches the latest advertised tip. A block it missed can contain transactions
+it never received. Signing a new proposal still requires all its transactions to have been validated locally.
+
+If catch-up is interrupted, check the recovery endpoint and the validator log. Verified blocks survive restart, and a
+later signing request can resume catch-up. The recovered tip stays replaceable until the validator signs or imports its
+child. Bootstrap works with the endpoint offline.
+
+## Administration API
+
+Use the private JSON API to [register a pending quorum change](#changing-the-chains-validator-quorum), inspect stored
+transactions, and request decryption shares. The listener is disabled by default. Enable it with:
+
+```bash
+--admin.listen 127.0.0.1:50102
+```
+
+The corresponding environment variable is `MIDEN_ADMIN_LISTEN`. The API does not authenticate requests. Enforce
+authentication and authorization externally, and prevent direct access to this listener. Keep it on an isolated operator
+network behind an authenticated proxy or gateway. The listener serves HTTP; terminate TLS at the proxy for remote
+access.
+
+| Method   | Path                                              | Request                                               | Result                                                                                                       |
+| -------- | ------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/admin/v1/validator-config`                      | None                                                  | The active and pending validator quorums.                                                                    |
+| `PUT`    | `/admin/v1/validator-config/pending`              | JSON object with `active` and `pending` quorum values | `204` on registration, `409` if `active` differs from the confirmed quorum or a different change is pending. |
+| `DELETE` | `/admin/v1/validator-config/pending`              | Same JSON object used for registration                | `204` when the matching change is cancelled, `409` on a conflict.                                            |
+| `GET`    | `/admin/v1/transactions`                          | Query parameters                                      | One page of committed transactions and a `pagination` object.                                                |
+| `GET`    | `/admin/v1/transactions/{transaction_id}`         | None                                                  | The stored record of one validated transaction, or `404` if this validator did not validate it.              |
+| `POST`   | `/admin/v1/decryption-share`                      | `{"ciphertext":"<hex>","decryption_context":"<hex>"}` | `{"decryption_share":"<hex>"}`                                                                               |
+| `POST`   | `/admin/v1/transactions/{transaction_id}/decrypt` | `{"decryption_shares":["<hex>"]}`                     | `{"plaintext":"<hex>"}`                                                                                      |
+
+Byte values in transaction and decryption requests are hexadecimal strings without a `0x` prefix. Errors from request
+handlers have the form `{"error":"<message>"}`: invalid parameter values return `400`, and internal failures return
+`500`. Requests rejected before reaching a handler return a plain-text error body. These include malformed query
+parameters or malformed JSON (`400`), a JSON body with the wrong shape (`422`), and a missing or unsupported JSON
+content type (`415`).
+
+### List Transactions
+
+The listing returns the transactions that a signed block includes, in the order of the chain: by block number, then by
+index within the block. A validated transaction that is not in a signed block is not listed. A transaction that a block
+included before the validator database recorded block positions is also not listed. Use the single-transaction endpoint
+to read those records.
+
+| Parameter         | Default     | Description                                                                                       |
+| ----------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| `block_from`      | First block | First block to list, inclusive.                                                                   |
+| `tx_index_from`   | `0`         | First index to list within `block_from`. Requires `block_from`.                                   |
+| `block_to`        | None        | Last block to list, inclusive.                                                                    |
+| `limit`           | `100`       | Maximum number of transactions in the page. At most `1000`, or `100` with `include_records=true`. |
+| `include_records` | `false`     | Adds the stored record to each transaction.                                                       |
+
+Each transaction has `transaction_id`, `block_num`, `block_tx_index`, `key_epoch`, and `setup_context_id`. With
+`include_records=true`, it also has a `record` object with `final_ciphertext`, `cipher_nonce`, `encrypted_record_key`,
+and `decryption_context`.
+
+The `pagination` object has `chain_tip`, `block_num`, and `block_tx_index`. `chain_tip` is the highest block that this
+validator has signed. The transactions, optional records, and chain tip in each response describe the same database
+snapshot. `block_num` and `block_tx_index` are the position of the last transaction in the page. To read the next page,
+repeat the request with `block_from` set to `block_num` and `tx_index_from` set to `block_tx_index + 1`. Both values are
+`null` when the page is empty, which ends the sweep.
+
+```bash
+curl 'http://127.0.0.1:50102/admin/v1/transactions?block_from=1&limit=2'
+```
+
+```json
+{
+  "transactions": [
+    {
+      "transaction_id": "<hex>",
+      "block_num": 1,
+      "block_tx_index": 0,
+      "key_epoch": "<hex>",
+      "setup_context_id": "<hex>"
+    },
+    {
+      "transaction_id": "<hex>",
+      "block_num": 1,
+      "block_tx_index": 1,
+      "key_epoch": "<hex>",
+      "setup_context_id": "<hex>"
+    }
+  ],
+  "pagination": { "chain_tip": 12, "block_num": 1, "block_tx_index": 1 }
+}
+```
+
+The block at `chain_tip` can still be replaced, and the replacement can include other transactions. To read only final
+transactions, set `block_to` below `chain_tip`, or read the tip block again from index `0` after the tip advances.
+
+### Get a Transaction
+
+The response has `transaction_id`, `final_ciphertext`, `cipher_nonce`, `encrypted_record_key`, and `decryption_context`
+for one validated transaction. The `transaction_id` in the path is 64 hexadecimal characters. This endpoint also serves
+a transaction that is not in a signed block.
+
+### Issue a Decryption Share
+
+Read the stored record from one validator. Send its `encrypted_record_key` as `ciphertext`, together with its
+`decryption_context`, to a threshold of distinct validators from the same key setup and epoch. Use the same record for
+every request because each share is bound to its ciphertext. Validators that missed the transaction can contribute
+shares.
+
+The endpoint returns `400` for a malformed context, a key epoch different from the validator's `--storage-key.epoch`, or
+a ciphertext that does not match the supplied context.
+
+### Decrypt a Stored Record
+
+Decryption recovers the authenticated bytes stored for a validated transaction. Collect shares from exactly the
+configured threshold number of distinct validators, all for the same record's `encrypted_record_key` and
+`decryption_context`. Do not combine shares requested for different validators' copies of the transaction.
+
+Send the collected shares to the validator from which you retrieved the record. Its active storage-key bundle must match
+the record's epoch and setup. Create `decrypt-request.json` with the hexadecimal shares:
+
+```json
+{ "decryption_shares": ["<first-share-hex>", "<second-share-hex>"] }
+```
+
+The example assumes a threshold of two. Replace the transaction ID and use your authenticated admin endpoint:
+
+```bash
+curl --fail-with-body --silent --show-error \
+  --header 'Content-Type: application/json' \
+  --data-binary @decrypt-request.json \
+  "${VALIDATOR_ADMIN_URL}/admin/v1/transactions/${TRANSACTION_ID}/decrypt" \
+  --output decrypted-record.json
+```
+
+A `200` response contains `{"plaintext":"<hex>"}`. Decode that hexadecimal string to obtain the original binary record
+(currently serialized transaction inputs). Success verifies the shares and authenticates the decrypted bytes; it does
+not change the stored record or issue another share. Protect the response as private transaction data.
+
+A `400` response means the identifier or shares are invalid, the share count is not exactly the threshold, or the record
+does not match the active storage-key setup. Check that every share targets the selected record and comes from a
+distinct participant. A `404` means the receiving validator has no such record; check the transaction ID and record
+owner. A `500` indicates a database, configuration, or stored-record failure; consult the validator's logs before
+retrying. No plaintext is returned on failure.
+
+### Recover a Record Offline
+
+Offline recovery uses an exported record bundle and binary share files. Operators need the transaction ID, the signing
+public key of the validator that stores the selected record, and storage-key bundles from the same epoch and setup.
+Coordinate a threshold of distinct participants before starting. The operator doing the final combination also needs a
+matching storage-key bundle; the combination uses only its public setup information.
+
+Export the record once on its owning validator:
+
+```bash
+miden-validator privacy record export \
+  --data-directory /var/lib/miden/validator \
+  --transaction-id "$TRANSACTION_ID" --validator-id "$VALIDATOR_ID" \
+  --output record.bin
+```
+
+Distribute that exact `record.bin` to each participating operator. Each operator issues a share with their own bundle:
+
+```bash
+miden-validator privacy record issue-share \
+  --record record.bin --storage-key.file /secure/operator.bundle --output share.bin
+```
+
+Collect exactly the threshold number of share files from distinct participants. For a threshold of two:
+
+```bash
+miden-validator privacy record decrypt \
+  --record record.bin --share share-1.bin --share share-2.bin \
+  --storage-key.file /secure/operator.bundle --output plaintext.bin
+```
+
+The record bundle and shares use their existing binary encodings. Share files contain raw canonical share bytes, not the
+hexadecimal strings returned by the HTTP API. A successful decrypt command writes authenticated binary record bytes,
+currently serialized transaction inputs, to `plaintext.bin`. It does not write plaintext to the terminal. The output
+file is readable and writable only by its owner. Keep storage-key bundles and recovered plaintext in access-controlled
+locations.
+
+Successful recovery replaces the output file with the complete plaintext. Any failure, including malformed files,
+mismatched keys, invalid shares, authentication failures, and filesystem errors, leaves an existing output file
+untouched and creates none if it did not exist.

@@ -34,7 +34,7 @@ The local network's USDCx faucet is a public account. Read its token configurati
 
 ### Reading the token decimals
 
-Run `cargo run --bin read-decimals` for Rust, or call `demo()` for TypeScript.
+Run `cargo run --bin read-decimals --release` for Rust, or call `demo()` for TypeScript.
 
 ```rust title="integration/src/bin/read-decimals.rs"
 use miden_client::{
@@ -111,7 +111,37 @@ Decimals: 6
 
 </details>
 
-The four elements of `token_config` are the current supply, maximum supply, decimals and token symbol. For a storage map, see how the [counter test](./your-first-smart-contract/test#6-verifying-the-results) reads a value by key.
+The four elements of `token_config` are the current supply, maximum supply, decimals and token symbol.
+
+### Reading a counter by key
+
+Use the `Counter account ID` of a [counter already deployed](./your-first-smart-contract/deploy) on the same network. The ID shown in the deployment output belongs to that example chain. The counter stores its value in a map under the key `[0, 0, 0, 1]`. In the decimals example, keep the client setup and sync. Replace the faucet lookup and output with the following code.
+
+```rust
+use miden_client::account::{AccountId, StorageMapKey};
+use integration::helpers::{counter_storage_slot, COUNTER_STORAGE_KEY};
+
+let id = AccountId::from_hex(&std::env::var("COUNTER_ID")?)?;
+client.import_account_by_id(id).await?;
+let counter = client.get_account(id).await?.ok_or_else(|| anyhow::anyhow!("Account not found"))?;
+let count = counter.storage().get_map_item(
+    &counter_storage_slot()?,
+    StorageMapKey::new(COUNTER_STORAGE_KEY),
+)?;
+println!("Count: {}", count[0].as_canonical_u64());
+```
+
+```typescript
+const id = window.prompt("Counter account ID");
+if (!id) throw new Error("Missing account ID");
+const counter = await client.accounts.getOrImport(id);
+const key = new Word(BigUint64Array.from([0n, 0n, 0n, 1n]));
+const count = counter.storage().getMapItem("counter_account::counter_contract::count_map", key);
+if (!count) throw new Error("Counter entry not found");
+console.log("Count:", Number(count.toU64s()[0]));
+```
+
+For Rust, remove the unused `FungibleFaucet` import and set `COUNTER_ID` in the shell before running the program. For TypeScript, add `Word` to the existing SDK import and paste the ID when prompted. After one increment, both examples print `Count: 1`.
 
 ## Reading Account Token Balances
 
@@ -139,7 +169,7 @@ use miden_client_sqlite_store::ClientBuilderSqliteExt;
 use rand::Rng;
 use std::sync::Arc;
 use tokio::time::Duration;
-use integration::funding::fund_account;
+use integration::demo_funding::fund_account;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

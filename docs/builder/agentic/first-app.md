@@ -13,26 +13,22 @@ Complete [Set up agentic-template](setup.md) and [Check your setup](templates.md
 Run from the agentic-template root after setup and context checks:
 
 ```bash
-(
-  MIDENUP_HOME="$(midenup show home)"
-  export MIDENUP_HOME
-  bash scripts/journey.sh contracts
-)
+bash scripts/journey.sh contracts
 ```
 
-The stage runs `cargo test -p integration --release --locked` from `project-template/integration`. Its helpers rebuild both contract packages and assert a committed MockChain transition from 0 to 1. `MIDENUP_HOME` makes the pinned helper use `miden build`; without it, the helper falls back to `cargo miden`, which a midenup installation may not expose on `PATH`.
+The stage runs `cargo test -p integration --release --locked` from `project-template/integration`. Its helpers rebuild both contract packages and assert a committed MockChain transition from 0 to 1. The script sets `MIDENUP_HOME` for the build helper.
 
 Check that `counter_test` ran and its assertion passed. For direct builds, run `miden build --release` inside each contract directory so the toolchain overrides apply. See [Test your contract](../get-started/your-first-smart-contract/test.md) for the test structure.
 
 ## Validate on a real local node
 
-With Python, Docker Compose, the pinned Rust nightly, and rebuilt packages available:
+With Python, Docker Compose, Rust `1.100.1`, and rebuilt packages available:
 
 ```bash
 MIDEN_ALLOW_LOCAL=1 bash scripts/journey.sh local
 ```
 
-This starts a fresh public, fee-free chain with digest-pinned node `0.17.0` components and Rust client/store `0.17.2`. It uses disposable insecure fixtures, publishes and consumes the increment note, waits for both commitments, and checks:
+This starts a fresh public, fee-free chain with digest-pinned node `0.18.4` components and Rust client/store `0.19.1`. It uses disposable insecure fixtures, publishes and consumes the increment note, waits for both commitments, and checks:
 
 ```text
 PASS committed counter value: 1
@@ -42,7 +38,7 @@ Each run writes `report.json`, `validator.log`, and `node.log` under `local-node
 
 RPC `58291` and health `58292` bind to `127.0.0.1`. Choose unused ports with `python3 scripts/local_node.py --rpc-port 59291 --health-port 59292` if needed. The pinned project submodule has no `validate_local` target; this validator lives at the workspace root.
 
-To test the failure path, start another disposable run with an intentionally wrong expected value:
+Wait for both ports to be free or pass the alternative port options above. Start another run with an intentionally wrong expected value to test the failure path.
 
 ```bash
 python3 scripts/local_node.py --expected-count 2
@@ -59,7 +55,7 @@ bash scripts/journey.sh frontend
 
 `artifacts` copies the rebuilt packages to `frontend-template/public/packages/counter-account.masp` and `increment-note.masp`. `frontend` runs unit tests, TypeScript compilation, and a production build. Confirm the frontend loads those packages rather than stale copies.
 
-Set the counter address and network configuration using the frontend README. Then start the dev server from the workspace root, using a subshell for the frontend directory:
+The frontend starts without a counter address. To use the counter on Testnet, set `VITE_MIDEN_COUNTER_ADDRESS` in `frontend-template/.env.local` to a compatible public counter with `NoAuth`, `BasicWallet`, and the counter component. The browser client handles increments without a connected wallet. Start the dev server from the workspace root:
 
 ```bash
 (cd frontend-template && yarn dev)

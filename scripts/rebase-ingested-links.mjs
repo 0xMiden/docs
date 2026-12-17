@@ -18,7 +18,7 @@
 // reported, so the build's link checker still surfaces them.
 
 import { readdirSync, statSync, readFileSync, writeFileSync, existsSync } from "fs";
-import { join, relative, dirname, posix } from "path";
+import { basename, join, relative, dirname, posix } from "path";
 
 const docsTreeDir = process.argv[2];
 if (!docsTreeDir || !existsSync(docsTreeDir)) {
@@ -68,9 +68,10 @@ let filesChanged = 0;
 let linksRebased = 0;
 const unresolved = [];
 
-// Match root-absolute and canonical docs.miden.xyz Markdown targets, excluding
-// protocol-relative URLs and pure anchors. Capture target + optional #anchor.
-const LINK_RE = /(\]\()((?:https:\/\/docs\.miden\.xyz)?\/(?!\/)[^)\s#]*)(#[^)\s]*)?(\))/g;
+// Also resolve incoming recipe links when cutting v0.18. Use a site-relative
+// Markdown path so the same link works in the snapshot and in local previews.
+const archiveRecipes = basename(docsTreeDir) === "version-0.18";
+const LINK_RE = /(\]\()((?:https:\/\/docs\.miden\.xyz)?\/(?!\/)[^)\s#]*|(?:\.\.\/)+tutorials\/recipes\/[^)\s#]+\.md)(#[^)\s]*)?(\))/g;
 
 for (const file of walk(docsTreeDir)) {
   if (!/\.mdx?$/.test(file)) continue;
@@ -78,14 +79,26 @@ for (const file of walk(docsTreeDir)) {
   let touched = false;
 
   const out = src.replace(LINK_RE, (m, open, target, anchor = "", close) => {
-    const resolved = resolveTarget(target);
-    if (!resolved) {
+    let rel;
+    if (target.startsWith("../")) {
+      const local = join(dirname(file), target);
+      if (!archiveRecipes || existsSync(local)) return m;
+      const recipe = relative(docsTreeDir, local).split(/[\\/]/).join(posix.sep);
+      if (!recipe.startsWith("builder/tutorials/recipes/")) return m;
+      if (existsSync(join(docsTreeDir, "../version-0.17", recipe))) {
+        rel = `versioned_docs/version-0.17/${recipe}`;
+      }
+    } else {
+      const resolved = resolveTarget(target);
+      if (resolved) {
+        rel = relative(dirname(file), resolved).split(/[\\/]/).join(posix.sep);
+        if (!rel.startsWith(".")) rel = `./${rel}`;
+      }
+    }
+    if (!rel) {
       unresolved.push(`${relative(docsTreeDir, file)} -> ${target}`);
       return m; // leave untouched; build link-checker will flag if truly broken
     }
-    // Relative path from the current file's directory to the target file (POSIX).
-    let rel = relative(dirname(file), resolved).split(/[\\/]/).join(posix.sep);
-    if (!rel.startsWith(".")) rel = `./${rel}`;
     touched = true;
     linksRebased++;
     return `${open}${rel}${anchor}${close}`;

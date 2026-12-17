@@ -30,6 +30,7 @@ function guideFixture(context: TestContext): string {
     const paths = [
       `docs/${pageDirectory}/${project}.md`,
       `versioned_docs/version-0.17/${pageDirectory}/${project}.md`,
+      `versioned_docs/version-0.18/${pageDirectory}/${project}.md`,
       ...files.map((file) => `tests/masm/${project}/${file}`),
     ];
     for (const path of paths) {
@@ -84,25 +85,27 @@ test("guide source drift is rejected", (context) => {
   assert.throws(() => checkGuideExamples(root), /guide differs from executable source/);
 });
 
-test("current prose can change independently of v0.17", (context) => {
+test("current prose can change independently of archived guides", (context) => {
   const root = guideFixture(context);
   rewriteFirstGuide(root, (page) => `${page}\nChanged prose.\n`);
   assert.equal(checkGuideExamples(root), 13);
 });
 
-test("a v0.17 manifest cannot replace the current one", (context) => {
-  const root = guideFixture(context);
-  const page = `${pageDirectory}/first-project.md`;
-  copyFileSync(resolve(root, "versioned_docs/version-0.17", page), resolve(root, "docs", page));
-  assert.throws(() => checkGuideExamples(root), /Cargo.toml: guide differs from executable source/);
-});
+for (const version of ["0.17", "0.18"]) {
+  test(`a v${version} manifest cannot replace the current one`, (context) => {
+    const root = guideFixture(context);
+    const page = `${pageDirectory}/first-project.md`;
+    copyFileSync(resolve(root, `versioned_docs/version-${version}`, page), resolve(root, "docs", page));
+    assert.throws(() => checkGuideExamples(root), /Cargo.toml: guide differs from executable source/);
+  });
 
-test("changes to the v0.17 guide are rejected independently", (context) => {
-  const root = guideFixture(context);
-  const path = `versioned_docs/version-0.17/${pageDirectory}/first-project.md`;
-  write(root, path, readFileSync(resolve(root, path), "utf8") + "\nChanged prose.\n");
-  assert.throws(() => checkGuideExamples(root), /v0.17 guide changed/);
-});
+  test(`changes to the v${version} guide are rejected independently`, (context) => {
+    const root = guideFixture(context);
+    const path = `versioned_docs/version-${version}/${pageDirectory}/first-project.md`;
+    write(root, path, readFileSync(resolve(root, path), "utf8") + "\nChanged prose.\n");
+    assert.throws(() => checkGuideExamples(root), new RegExp(`v${version} guide changed`));
+  });
+}
 
 function versionMetadata(version: string, children: readonly unknown[] = guideIds.map((docId) => ({ docId }))) {
   return {
@@ -121,10 +124,10 @@ function versionMetadata(version: string, children: readonly unknown[] = guideId
 
 function navigationFixture(context: TestContext): string {
   const root = temporaryRoot(context);
-  for (const version of ["current", "0.17"]) {
+  write(root, "versions.json", JSON.stringify(["0.18", "0.17", "0.16"]));
+  for (const [version, prefix] of Object.entries({ current: "/next", "0.18": "", "0.17": "/0.17" })) {
     write(root, `${metadataDirectory}/p/${version}.json`, JSON.stringify(versionMetadata(version)));
-    const directory = version === "current" ? "docs" : "versioned_docs/version-0.17";
-    const prefix = version === "current" ? "/next" : "";
+    const directory = version === "current" ? "docs" : `versioned_docs/version-${version}`;
     write(root, `${metadataDirectory}/masm-index-${version}.json`, JSON.stringify({
       source: `@site/${directory}/${pageDirectory}/index.md`,
       next: { permalink: `${prefix}/${pageDirectory}/first-project` },
@@ -144,7 +147,7 @@ test("navigation accepts the ordered guides followed by the merged transaction g
   assert.doesNotThrow(() => checkNavigation(root));
 });
 
-test("navigation ignores archived versions", (context) => {
+test("navigation ignores releases before the MASM guides were added", (context) => {
   const root = navigationFixture(context);
   write(root, `${metadataDirectory}/p/archive.json`, JSON.stringify({ version: { version: "0.16" } }));
   assert.doesNotThrow(() => checkNavigation(root));
@@ -177,10 +180,32 @@ test("landing-page Next must point to the first guide", (context) => {
   assert.throws(() => checkNavigation(root), /first-project/);
 });
 
-test("both supported versions must have generated metadata", (context) => {
+for (const version of ["current", "0.18", "0.17"]) {
+  test(`navigation requires metadata for ${version}`, (context) => {
+    const root = navigationFixture(context);
+    rmSync(resolve(root, `${metadataDirectory}/p/${version}.json`));
+    assert.throws(() => checkNavigation(root), /Missing version metadata/);
+  });
+}
+
+test("the root guide follows the first entry in versions.json", (context) => {
   const root = navigationFixture(context);
-  rmSync(resolve(root, `${metadataDirectory}/p/0.17.json`));
-  assert.throws(() => checkNavigation(root), /Build current and v0.17 docs/);
+  write(root, "versions.json", JSON.stringify(["0.17", "0.16"]));
+  rmSync(resolve(root, `${metadataDirectory}/p/0.18.json`));
+  write(root, `${metadataDirectory}/masm-index-0.17.json`, JSON.stringify({
+    source: `@site/versioned_docs/version-0.17/${pageDirectory}/index.md`,
+    next: { permalink: `/${pageDirectory}/first-project` },
+  }));
+  assert.doesNotThrow(() => checkNavigation(root));
+});
+
+test("archived MASM pagination cannot point to the stable guide", (context) => {
+  const root = navigationFixture(context);
+  write(root, `${metadataDirectory}/masm-index-0.17.json`, JSON.stringify({
+    source: `@site/versioned_docs/version-0.17/${pageDirectory}/index.md`,
+    next: { permalink: `/${pageDirectory}/first-project` },
+  }));
+  assert.throws(() => checkNavigation(root), /0\.17\/builder/);
 });
 
 test("a duplicate version cannot stand in for the missing other version", (context) => {

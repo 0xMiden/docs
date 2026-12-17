@@ -35,7 +35,7 @@ Before creating or funding an account, [choose your network](../tools/network.md
     Create and manage Miden accounts programmatically in Rust and TypeScript.
   </Card>
   <Card title="Notes & transactions" href="./notes" eyebrow="4. Transfers">
-    Miden's note-based transaction model for private asset transfers.
+    Mint, consume and send tokens using public payment notes.
   </Card>
   <Card title="Read storage" href="./read-storage" eyebrow="5. Query">
     Query account storage data and interact with deployed smart contracts.

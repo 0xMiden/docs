@@ -10,11 +10,10 @@ import { join } from "path";
 const releaseManifestPath = join(__dirname, ".release", "release-manifest.yml");
 const releaseManifest = parseYaml(readFileSync(releaseManifestPath, "utf8"));
 const nextVersion = releaseManifest.next_version;
-const stableVersion = (
-  JSON.parse(
-    readFileSync(join(__dirname, "versions.json"), "utf8"),
-  ) as string[]
-)[0];
+const versions = JSON.parse(
+  readFileSync(join(__dirname, "versions.json"), "utf8"),
+) as string[];
+const stableVersion = versions[0];
 
 const categoryIndexAutogenDirs = new Set([
   "builder/get-started",
@@ -120,6 +119,12 @@ const config: Config = {
             from: `/${stableVersion}/reference/protocol/asset`,
             to: "https://docs.miden.xyz/reference/protocol/asset/",
           },
+          ...["", "/next"].map((prefix) => ({
+            from: ["design", "operators", "users"].map(
+              (page) => `${prefix}/builder/tools/note-transport/${page}`,
+            ),
+            to: `${prefix}/builder/tools/note-transport/`,
+          })),
           {
             from: "/builder/tools/bridging/testnet-sandbox",
             to: "/builder/tools/bridging/",
@@ -173,6 +178,17 @@ const config: Config = {
         // This ensures redirects are only created for paths that exist
         createRedirects(existingPath: string) {
           const redirects: string[] = [];
+
+          // Preserve deep links to the v0.17 recipes and bank chapters omitted
+          // from v0.18. Keep their older aliases while v0.18 is at the root.
+          if (
+            versions.includes("0.18") &&
+            /^\/0\.17\/builder\/tutorials\/(?:recipes\/(?:rust|web)|miden-bank)\/[^/]+\/?$/.test(existingPath)
+          ) {
+            existingPath = existingPath.slice("/0.17".length);
+            if (stableVersion !== "0.18") return [`/0.18${existingPath}`];
+            redirects.push(existingPath);
+          }
 
           // Builder section: redirect old root-level paths to new /builder/ paths
           if (existingPath === "/builder" || existingPath === "/builder/") {

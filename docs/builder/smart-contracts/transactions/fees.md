@@ -201,7 +201,7 @@ Setting an application fee to zero does not fund the network account's protocol 
 
 ## Related
 
-- [Protocol fee implementation](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-protocol/asm/kernels/transaction-core/src/tx.masm): kernel-level fee calculation
+- [Protocol fee implementation](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/asm/kernels/transaction-core/src/tx.masm): kernel-level fee calculation
 - [Authentication](../accounts/authentication.md): fee payment in standard and custom auth procedures
 - [Network Accounts](../accounts/network-accounts.md): application fee policies and sponsorship
 - [What are Transactions?](./introduction.md): execution, proving, submission, and failure behavior

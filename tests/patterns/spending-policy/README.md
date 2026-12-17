@@ -15,8 +15,8 @@ cargo +1.98.1 test --locked --manifest-path tests/patterns/spending-policy/Cargo
 python3 tests/patterns/spending-policy/check-docs.py
 ```
 
-The fixture pins protocol, standards, testing and transaction executor to 0.18.0
-and the processor to 0.36.2. The lockfile records the full dependency graph.
+The fixture pins protocol, standards, testing and transaction executor to 0.19.0
+and the processor to 0.36.7. The lockfile records the full dependency graph.
 The account's code exports the guarded send, note creation and asset receipt.
 It excludes BasicWallet's unrestricted send and generic storage/code setters.
 

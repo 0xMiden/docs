@@ -55,12 +55,12 @@ test("manual version and source overrides reach the parser instead of silently u
     version_label: "0.99", miden_node_ref: "node-pin", miden_vm_ref: "vm-pin",
     miden_base_ref: "protocol-pin", miden_client_ref: "client-pin", compiler_ref: "compiler-pin",
     miden_tutorials_ref: "tutorial-pin", guardian_ref: "guardian-pin",
-    note_transport_ref: "transport-pin", bridge_portal_ref: "bridge-pin",
+    bridge_portal_ref: "bridge-pin",
   } });
   assert.equal(outputs.version_label, "0.99");
   for (const [key, expected] of Object.entries({ miden_node_ref: "node-pin", miden_vm_ref: "vm-pin",
     miden_base_ref: "protocol-pin", miden_client_ref: "client-pin", compiler_ref: "compiler-pin",
-    miden_tutorials_ref: "tutorial-pin", guardian_ref: "guardian-pin", note_transport_ref: "transport-pin",
+    miden_tutorials_ref: "tutorial-pin", guardian_ref: "guardian-pin",
     bridge_portal_ref: "bridge-pin" })) assert.equal(outputs[key], expected);
 });
 

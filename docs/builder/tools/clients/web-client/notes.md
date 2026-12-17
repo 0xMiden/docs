@@ -35,7 +35,7 @@ for (const note of all) {
 Statuses:
 
 - `"committed"` — the client has verified the inclusion proof. The note script can still prevent a particular account from consuming it.
-- `"consumed"` — already spent.
+- `"consumed"` — already spent. In the browser, results follow the consumption block and transaction order.
 - `"expected"` — the client expects this note to arrive.
 - `"processing"` — mid-consume.
 - `"unverified"` — an inclusion proof is stored but has not yet been verified.
@@ -70,7 +70,7 @@ for (const record of records) {
 }
 ```
 
-Returns input notes consumable by the specified account at the last synced block. Block-locked notes are excluded. To show those too, use `client.notes.listConsumable({ account: wallet })`, which retains each record's `noteConsumability()` and `consumptionStatus().consumableAfterBlock()`.
+Returns P2ID and P2IDE payments the account can claim at the last synced block. For other scripts or block-locked notes, use `client.notes.listConsumable({ account: wallet })`, which retains each record's `noteConsumability()` and `consumptionStatus().consumableAfterBlock()`.
 
 ## Import and export
 
@@ -101,7 +101,7 @@ const details = await client.notes.export("0xnote...", { format: NoteExportForma
 
 ## Note transport (private notes)
 
-Private note details can be delivered through the Miden note transport service. The sender must relay the note after creating it; setting `type: "private"` alone does not deliver the details.
+Private note details can be delivered through the Miden note transport service. Use the recipient’s account ID on the same network for `recipientId`. Setting `type: "private"` alone does not deliver the details. To relay an output note, keep `txId` and `note` from the [private send with `returnNote: true`](./transactions.md#send).
 
 The standard client transport path sends note details in plaintext; end-to-end encryption is not implemented in that path. Private onchain visibility does not hide these details from the transport service.
 
@@ -110,18 +110,17 @@ The standard client transport path sends note details in plaintext; end-to-end e
 // record tracked by this client.
 await client.notes.sendPrivate({
   note: privateNote,
-  to: "mtst1recipient...",
+  to: recipientId,
   inclusionProof, // NoteInclusionProof for the committed note
 });
 
 // For an output note created by this client, wait for its transaction to
 // commit, then sync so the SDK can read the stored inclusion proof.
-// txId is the transaction ID returned when creating the output note.
 await client.transactions.waitFor(txId.toHex());
 await client.sync();
 await client.notes.sendPrivateOutput({
-  noteId: "0xnote...",
-  to: "mtst1recipient...",
+  noteId: note.id().toString(),
+  to: recipientId,
 });
 
 // On the client that tracks the recipient, fetch incrementally from the

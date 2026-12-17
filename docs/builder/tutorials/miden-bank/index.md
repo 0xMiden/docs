@@ -20,7 +20,7 @@ You'll create a **banking system** consisting of:
 The tutorial includes runnable tests where appropriate — some parts are setup-only or conceptual, with setup tests in Parts 0–2 and transaction tests once the required contracts are in place.
 
 :::note Version and fee setup
-The contracts use stable `miden = "=0.15.0"` and compiler 0.11.0; the native integration harness uses protocol/client 0.17. The companion MockChain tests cover initialization, deposit, deposit rejection, and withdrawal. For live transactions, check [Testnet client compatibility](../../tools/network.md#network-availability) and fund both accounts with native fee tokens. The live binaries print each new account ID and wait for an externally requested public P2ID funding note, then consume it before proceeding.
+The contracts use stable `miden = "=0.15.0"` and compiler 0.11.0. The native integration harness uses protocol 0.19.0 and Rust client 0.19.1. The companion MockChain tests cover initialization, deposit, deposit rejection, and withdrawal. For live transactions, check [Testnet client compatibility](../../tools/network.md#network-availability) and fund both accounts with native fee tokens. The live binaries print each new account ID and wait for an externally requested public P2ID funding note, then consume it before proceeding.
 :::
 
 ## Tutorial Structure
@@ -192,11 +192,10 @@ This tutorial covers the following Miden Rust compiler features:
 
 ## Source Code
 
-The complete source code for this tutorial is available in the [examples/miden-bank](https://github.com/0xMiden/miden-tutorials/tree/main/examples/miden-bank) directory of this repository:
+The complete source code for this tutorial is available in the [examples/miden-bank](https://github.com/0xMiden/tutorials/tree/main/examples/miden-bank) directory. Clone the repository from the directory where you want to create your project.
 
 ```bash title=">_ Terminal"
-git clone https://github.com/0xMiden/miden-tutorials.git
-cd miden-tutorials/examples/miden-bank
+git clone https://github.com/0xMiden/tutorials.git
 ```
 
 ## Supplementary Guides
@@ -213,6 +212,6 @@ If you get stuck during this tutorial:
 
 - Check the [Miden Docs](https://docs.miden.xyz) for detailed technical references
 - Join the [Build On Miden](https://t.me/BuildOnMiden) Telegram community for support
-- Review the complete code in the [examples/miden-bank](https://github.com/0xMiden/miden-tutorials/tree/main/examples/miden-bank) directory
+- Review the complete code in the [examples/miden-bank](https://github.com/0xMiden/tutorials/tree/main/examples/miden-bank) directory
 
 Ready to build your first Miden banking application? Let's get started with [Part 0: Project Setup](./00-project-setup.md)!

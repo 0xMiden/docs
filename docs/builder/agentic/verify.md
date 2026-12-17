@@ -14,7 +14,7 @@ Before building, complete [Check your setup](templates.md). That page covers rel
 
 ## Repair missing frontend pointers
 
-Follow the [installed-initializer repair](templates.md#repair-missing-frontend-pointers) after setup, review its file changes, and repeat the context check.
+If the Web check reports missing pointers, follow the [installed-initializer repair](templates.md#repair-missing-frontend-pointers), review its file changes, and repeat the context check.
 
 ## Verify each runtime stage
 

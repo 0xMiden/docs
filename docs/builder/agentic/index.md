@@ -11,7 +11,7 @@ Start with [agentic-template](https://github.com/0xMiden/agentic-template), the 
 
 ## Before you start
 
-You need Git, Bash, curl, and Node.js/npm. Use Node.js 20.19.0+ within the 20.x line for the pinned frontend; the setup script's Node 18 check is less strict than its locked package requirements. The journey also uses Rust/rustup, a compatible midenup, Yarn Classic 1, and Python 3.11+. Review the [prerequisites and installer behavior](setup.md#prerequisites) first. Docker with Compose is needed for the real local-node stage.
+You need Git, Bash, curl, and Node.js 24 with npm. The journey also uses Rust/rustup, a compatible midenup, Yarn Classic 1, and Python 3.11+. Review the [prerequisites and installer behavior](setup.md#prerequisites) first. Docker with Compose is needed for the real local-node stage.
 
 ## Start here
 

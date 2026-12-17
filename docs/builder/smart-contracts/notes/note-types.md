@@ -35,7 +35,7 @@ P2ID notes use the typed `P2idNote` builder from `miden_standards::note`. The sc
 
 The encoded storage always contains four felts: target suffix, target prefix, and the two salt elements. Omitting `.salt(...)` from the builder uses `[0, 0]`. Use the builder to obtain the current script root and storage layout together.
 
-A uniformly random salt kept private prevents identifying the target by comparing storage commitments for candidate account IDs. The default zero salt does not provide this protection, and salt does not hide account-derived note tags. See the [P2ID implementation](https://github.com/0xMiden/protocol/blob/v0.18.0/crates/miden-standards/src/note/p2id.rs).
+A uniformly random salt kept private prevents identifying the target by comparing storage commitments for candidate account IDs. The default zero salt does not provide this protection, and salt does not hide account-derived note tags. See the [P2ID implementation](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-standards/src/note/p2id.rs).
 
 ### Builder API
 
