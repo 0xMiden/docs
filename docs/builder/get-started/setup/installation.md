@@ -132,7 +132,7 @@ miden +testnet client --version
 
 ### Verify Installation
 
-If the toolchain selects a 0.18 client, [install the standalone client](../../migration/01-imports-dependencies.md#check-the-testnet-cli) and verify it below. If `miden client --version` already reports 0.19, use `miden client` wherever the examples call `miden-client`.
+If the toolchain selects a 0.18 client, [install the standalone client](../../migration/01-imports-dependencies.md#check-the-testnet-cli) and verify it below. If `miden +testnet client --version` already reports 0.19, use `miden +testnet client` wherever the examples call `miden-client`.
 
 ```bash title=">_ Terminal"
 miden-client --version
@@ -199,12 +199,12 @@ The Quick Start guides let you follow along in either Rust or TypeScript. Scaffo
 
 ### Rust Project
 
-The [Rust compiler](../../migration/10-rust-sdk-compiler.md) and guest SDK use a separate toolchain. Use the [counter template](https://github.com/0xMiden/project-template/tree/8cedef5f65b9dd14706cceb9bae3768c5b17424d) with a 0.19 client. The default bundle for compiler channel `0.17.0` can still generate a 0.17 client.
+The [Rust compiler](../../migration/10-rust-sdk-compiler.md) and guest SDK use a separate toolchain. Use the [counter template](https://github.com/0xMiden/project-template/tree/190fbd12cfc0ef199362e23924274d1146909f1a) with a 0.19 client. The default bundle for compiler channel `0.17.0` can still generate a 0.17 client.
 
 ```bash title=">_ Terminal"
 midenup install 0.17.0
 mkdir project-template
-curl -fsSL https://codeload.github.com/0xMiden/project-template/tar.gz/8cedef5f65b9dd14706cceb9bae3768c5b17424d | tar -xz -C project-template --strip-components=1
+curl -fsSL https://codeload.github.com/0xMiden/project-template/tar.gz/190fbd12cfc0ef199362e23924274d1146909f1a | tar -xz -C project-template --strip-components=1
 miden +0.17.0 new --template-path ./project-template my-test-project
 cd my-test-project
 ```

@@ -160,11 +160,19 @@ for (const {root, sidebar} of versions) {
   }
 }
 
-test('current and 0.17 onboarding keep the same commands and page titles', () => {
+test('current onboarding updates the 0.17 checker and contract commands and keeps page titles', () => {
   for (const name of ['index', 'setup', 'templates', 'first-app', 'verify', 'tools']) {
     const current = readPage('docs', name);
     const stable = readPage('versioned_docs/version-0.17', name);
-    assert.equal(bashCommands(current), bashCommands(stable), `${name}: command drift`);
+    // The v0.19 journey script sets MIDENUP_HOME for the build helper.
+    const expected = bashCommands(stable)
+      .replaceAll('--docs-version 0.17', '--docs-version 0.19')
+      .replace(`(
+  MIDENUP_HOME="$(midenup show home)"
+  export MIDENUP_HOME
+  bash scripts/journey.sh contracts
+)`, 'bash scripts/journey.sh contracts');
+    assert.equal(bashCommands(current), expected, `${name}: command drift`);
     assert.equal(yaml.parse(current.split('---')[1]).title,
       yaml.parse(stable.split('---')[1]).title, `${name}: title drift`);
   }

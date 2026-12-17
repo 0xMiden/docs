@@ -14,13 +14,13 @@ Capture the failed command, working directory, exit code, and first useful error
 | --- | --- |
 | Missing subproject or helper | Initialize checked-in submodules and check your workspace version. Use the root `local` stage; the project submodule has no `validate_local` target |
 | midenup rejects the manifest | Use a manifest-compatible midenup version and preserve its existing home/toolchains |
-| `cargo miden` not found in integration tests | Export `MIDENUP_HOME` in the build subshell so the helper uses `miden build`, as shown in [First app](first-app.md) |
+| `cargo miden` not found in integration tests | Run `bash scripts/journey.sh contracts` from the workspace root so the helper gets `MIDENUP_HOME`, as shown in [First app](first-app.md) |
 | Rust MSRV or compiler mismatch | Run in the contract or integration directory so checked-in overrides apply; keep the lockfile |
 | Contract package cannot parse | Rebuild both packages with the pinned compiler; check format 7 and frontend filenames |
 | Agent misses a skill | Supply the file directly and check the editor's discovery path; preserve unrelated skills |
 | SDK context or pointers are missing | Review the installed initializer's edits, run it, then repeat the [consumer check](templates.md#optional-automated-context-check) |
-| Consumer check rejects the docs channel | Match `--docs-version` to the project and checker bundle (`0.17` for the pinned template). Use `stable` for the release check, even when the docs status is `pending`. |
-| Local stage cannot start | Read the report/logs; check Docker, unused ports, rebuilt packages, and the pinned nightly |
+| Consumer check rejects the docs channel | Match `--docs-version` to the project and checker bundle (`0.19` for the pinned template). Use `stable` for the release check, even when the docs status is `pending`. |
+| Local stage cannot start | Read the report/logs; check Docker, unused ports, rebuilt packages, and host Rust `1.100.1` |
 | Wrong expected-count run fails | Expected count 2 intentionally fails. Confirm both commitments and the final assertion in `validator.log` |
 | Browser account not found | Confirm account ID and chain, synchronize, and restart the server after changing environment variables |
 | Recursive WASM/locking error | Follow installed SDK serialization guidance; avoid wrapping already-locking hooks in another lock |
