@@ -25,13 +25,13 @@ Check client/node/prover compatibility before submission. The local counter's fe
 
 ## Run the testnet counter
 
-The pinned template cannot sync with [public Testnet](../tools/network.md#network-availability). Upgrade its clients before running `project-template/integration/src/bin/increment_count.rs` there. When you are ready to create testnet accounts, local keys/store, and submit test transactions, run from the workspace root:
+Check [public Testnet availability](../tools/network.md#network-availability) before running `project-template/integration/src/bin/increment_count.rs`. This creates accounts, a local keystore and a client store, and submits test transactions. Run it from the workspace root:
 
 ```bash
 MIDEN_ALLOW_TESTNET=1 bash scripts/journey.sh testnet
 ```
 
-The binary prints sender and counter IDs and waits for public funding notes. Follow the network's admission process if registration is required, then fund both accounts using the current faucet. Keep each returned note ID, synchronize, consume where required, and check committed balances/state.
+The binary prints the sender and counter IDs and checks admission for both accounts. When prompted, request a public faucet note for each ID. The client waits up to ten minutes per account, consumes matching fee notes, and checks the balances. After publication and consumption commit, look for `Verified committed counter value: 1`.
 
 The public counter example is unauthenticated. Use test assets; design and verify real authorization separately for your app. The template's hosted testnet/browser journey is not covered by its local-node acceptance.
 

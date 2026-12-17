@@ -30,7 +30,7 @@ See [Transaction Context](./transactions/transaction-context) for the available 
 
 A spending policy belongs in the account code that removes assets. This runnable
 MASM example uses shipped `miden-protocol`, `miden-standards`, `miden-testing`, and
-`miden-tx` **0.18.0**, with VM **0.36.2** and Rust **1.98.1**. It enforces a fixed
+`miden-tx` **0.19.0**, with VM **0.36.7** and Rust **1.98.1**. It enforces a fixed
 **lifetime allowance for one fungible asset**, measured in that asset's smallest
 units. It is developer account authorization and storage behavior; consumer wallet
 limits and the Partner Mainnet bridge cap are separate controls.

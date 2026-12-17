@@ -13,16 +13,14 @@ Use the official full-stack workspace for this journey. Complete these steps bef
 | Tool | What to prepare |
 | --- | --- |
 | Git, Bash, curl | Needed to clone the workspace and run its installer |
-| Node.js and npm | Install manually before setup. Use Node.js 20.19.0+ within the 20.x line for this pinned frontend |
-| Rust/rustup | The contracts pin `nightly-2026-09-01`, including `rust-src` and `wasm32-wasip2`; setup can install missing Rust and contract builds use the checked-in override |
-| midenup and `miden` | Use a manifest-compatible midenup. Setup can install missing midenup, create the `miden` entry point, and install the checked-in channel `0.17.0` |
-| Yarn Classic 1 | Setup can install it through npm if missing; Yarn 2+ is rejected |
+| Node.js and npm | Install Node.js 24 with npm before setup |
+| Rust/rustup | Use `1.100.1` for the host and `nightly-2026-09-01` with `rust-src` and `wasm32-wasip2` for the contracts. Keep both checked-in overrides |
+| midenup and `miden` | Setup can install midenup with `cargo install midenup` and install the contract channel `0.17.0` from `project-template` |
+| Yarn Classic 1 | Use `1.22.22`. Setup can install Yarn Classic through npm if missing |
 | Python 3.11+ | Install separately for the optional agent-tools context checker and the Python local-node runner |
 | Docker with Compose | Needed later for the disposable local-node check; it is not started by setup |
 
 See [Miden toolchain installation](../get-started/setup/installation.md) for toolchain setup. Keep the checked-in Rust override, Miden manifest, and lockfiles.
-
-The installer and `doctor` only require Node 18+, but the locked frontend includes `jsdom` 28.1.0, whose Node 20 range starts at 20.19.0. A passing prerequisite check does not establish package-engine compatibility. If you use a different Node major, check every locked package's supported range before installing.
 
 ## Clone the workspace
 

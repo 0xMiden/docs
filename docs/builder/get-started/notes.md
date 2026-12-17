@@ -50,7 +50,7 @@ Miden uses a **two-transaction model** for asset transfers that provides enhance
 
 This approach provides several advantages over direct transfers:
 
-1. **Privacy**: Alice and Bob's transactions are unlinkable
+1. **Privacy**: Private notes hide the transfer details from the public chain
 2. **Parallelization**: Multiple transactions can be processed concurrently, enabling simultaneous creation of notes.
 3. **Flexibility**: Notes can include complex conditions (time locks, multi-sig, etc.)
 4. **Scalability**: No global state synchronization required
@@ -65,11 +65,11 @@ Each account that submits a transaction needs native fee tokens, including a fau
 
 ### Bootstrap native fee funding
 
-Add the following shared helpers once, then use them with each program on this page. In the Rust project, add `pub mod funding;` to the existing `integration/src/lib.rs` file.
+Add the following shared helpers once, then use them with each program on this page. In the Rust project, add `pub mod demo_funding;` to `integration/src/lib.rs` and `hex = "0.4"` under `[dependencies]` in `integration/Cargo.toml` to decode the serialized note. Leave the counter's `funding` module in place.
 
-Keep the program running. At each prompt, [request a public funding note](../tools/clients/local-node-testing.md#fund-an-account) for the displayed account in another terminal. Paste the hex value of `note` without quotes. The helper derives its ID and waits for that note to commit. Let the program consume it.
+The sample outputs omit funding prompts and confirmations. Keep the program running. At each prompt, [request a public funding note](../tools/clients/local-node-testing.md#fund-an-account) for the displayed account in another terminal. Paste the hex value of `note` without quotes. The helper derives its ID and waits for that note to commit. Let the program consume it.
 
-```rust title="integration/src/funding.rs"
+```rust title="integration/src/demo_funding.rs"
 use miden_client::{
     account::AccountId,
     auth::TransactionAuthenticator,
@@ -201,7 +201,7 @@ export async function fundAccount(
 
     while (Date.now() < deadline) {
         await client.sync();
-        const notes = await client.notes.listAvailable({ account: accountId.toString() });
+        const notes = await client.notes.listAvailable({ account: accountId });
         const fundingNote = notes.find(
             (note) => note.id()?.toString() === normalizedId,
         );
@@ -269,7 +269,7 @@ use miden_client::{
 use miden_client_sqlite_store::ClientBuilderSqliteExt;
 use rand::Rng;
 use std::sync::Arc;
-use integration::funding::fund_account;
+use integration::demo_funding::fund_account;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -455,7 +455,7 @@ Mint transaction submitted successfully, ID: 0xbc2bf6103e397d0744c4981ac502aee94
 **Why Consume Notes?**
 After minting creates a P2ID note containing tokens, the recipient must **consume** the note to actually receive the tokens in their account vault. This two-step process provides several benefits:
 
-- **Privacy**: The mint transaction and consume transaction are unlinkable
+- **Privacy**: A private note keeps its contents offchain. The public notes in these examples expose their contents.
 - **Flexibility**: Recipients can consume notes when they choose
 - **Atomic Operations**: Each step either succeeds completely or fails safely
 
@@ -493,7 +493,7 @@ use miden_client_sqlite_store::ClientBuilderSqliteExt;
 use rand::Rng;
 use std::sync::Arc;
 use tokio::time::Duration;
-use integration::funding::fund_account;
+use integration::demo_funding::fund_account;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -800,7 +800,7 @@ use miden_client_sqlite_store::ClientBuilderSqliteExt;
 use rand::Rng;
 use std::sync::Arc;
 use tokio::time::Duration;
-use integration::funding::fund_account;
+use integration::demo_funding::fund_account;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

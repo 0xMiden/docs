@@ -12,7 +12,7 @@ This example sets an expiry delta from a four-element argument word. It accepts 
 
 ## Run the example
 
-You need Git and Rust **1.98.1**. The example pins `miden-protocol`, `miden-standards`, `miden-testing`, and `miden-tx` to **0.18.0**, with VM **0.36.2** dependencies recorded in `Cargo.lock`.
+You need Git and Rust **1.98.1**. The example pins `miden-protocol`, `miden-standards`, `miden-testing`, and `miden-tx` to **0.19.0**, with VM **0.36.7** dependencies recorded in `Cargo.lock`.
 
 ```bash
 git clone https://github.com/0xMiden/docs.git

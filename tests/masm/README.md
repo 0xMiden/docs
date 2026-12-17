@@ -1,6 +1,6 @@
-# MASM v0.18 local validation fixtures
+# MASM v0.19 local validation fixtures
 
-These fixtures compile, execute, and test the code in the [first project](../../docs/builder/smart-contracts/masm/first-project.md), [account component](../../docs/builder/smart-contracts/masm/account-components.md), and [note script](../../docs/builder/smart-contracts/masm/note-scripts.md) guides. They use Rust 1.98.1, protocol/standards/testing 0.18.0, and VM 0.36.2. Each project includes its own lockfile and runs independently of any enclosing Cargo workspace.
+These fixtures compile, execute, and test the code in the [first project](../../docs/builder/smart-contracts/masm/first-project.md), [account component](../../docs/builder/smart-contracts/masm/account-components.md), and [note script](../../docs/builder/smart-contracts/masm/note-scripts.md) guides. They use Rust 1.98.1, protocol/standards/testing 0.19.0, and VM 0.36.7. Each project includes its own lockfile and runs independently of any enclosing Cargo workspace.
 
 Run these checks locally before pushing changes to the MASM guides, the spending-policy guide, their fixtures, or the validation scripts. No GitHub Actions workflow runs this suite automatically.
 
@@ -29,7 +29,7 @@ The note fixture includes the account fixture's `settings.masm` source. Keep bot
 
 The site's TypeScript compiler emits the checks into the ignored `.cache/masm-checks` directory; Node runs that output directly. No separate checker package or TypeScript runtime is needed. The checker regressions cover source drift, omitted or duplicate fences, malformed navigation metadata, guide order, and index pagination. The [transaction fixture](./transaction-lab/README.md) and [spending-policy fixture](../patterns/spending-policy/README.md) supply the remaining contract-guide validation.
 
-The three guide checkers also verify the SHA-256 hashes of the v0.17 pages. To run the v0.17 examples, use the fixtures at [cf0711d](https://github.com/0xMiden/docs/commit/cf0711dec48650f6482182916df997a2f31aa522).
+The three guide checkers also verify the SHA-256 hashes of the v0.17 and v0.18 pages. To run the archived examples, use [7229cc7](https://github.com/0xMiden/docs/commit/7229cc78870ade7279fe92c59cdb087741bfec2f) for v0.18 and [cf0711d](https://github.com/0xMiden/docs/commit/cf0711dec48650f6482182916df997a2f31aa522) for v0.17.
 
 When changing MASM navigation, the landing page, sidebars, or Docusaurus configuration, also build the site and check the generated sidebar order and landing-page pagination in Next and every release since v0.17:
 

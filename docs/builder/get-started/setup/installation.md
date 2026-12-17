@@ -32,14 +32,14 @@ rustc --version
 <summary>Expected output</summary>
 
 ```text
-rustc 1.99.0 (...)  # or newer to build the compiler from source
+rustc 1.100.1 (...)  # host toolchain for the Rust client
 ```
 
 </details>
 
 ### Install Node.js & Yarn
 
-For TypeScript development with the Miden Web Client, you'll need Node.js and Yarn.
+For TypeScript development with the Miden Web Client, use Node.js 20.19+ or 22.12+ with npm or Yarn.
 
 **Install Node.js:**
 
@@ -58,7 +58,7 @@ sudo apt-get install -y nodejs
 
 On Windows, use the Node.js installer from nodejs.org.
 
-**Install Yarn:**
+**Install Yarn Classic (optional):**
 
 ```bash title=">_ Terminal"
 # Install Yarn globally via npm
@@ -68,15 +68,16 @@ npm install -g yarn
 **Verify installations:**
 
 ```bash title=">_ Terminal"
-node --version && yarn --version
+node --version
+npm --version
 ```
 
 <details>
 <summary>Expected output</summary>
 
 ```text
-v22.x.x  # or higher
-1.22.x   # or higher
+v20.20.2
+10.8.2
 ```
 
 </details>
@@ -121,32 +122,32 @@ which miden
 
 **Install Miden Toolchain**
 
-Install the toolchain and make it the default. The examples use a [local network](../../tools/clients/local-node-testing.md) with Docker Compose 2.34.0 or newer. For public Testnet, check [client compatibility](../../tools/network.md#network-availability) first.
+Use the `testnet` alias to follow the public network. Check which client the toolchain supplies before connecting.
 
 ```bash title=">_ Terminal"
-midenup install 0.18.0 --component node
-midenup override 0.18.0
-miden node up
+midenup install testnet
+midenup override testnet
+miden +testnet client --version
 ```
 
 ### Verify Installation
 
-Check that everything is working correctly:
+If the toolchain selects a 0.18 client, [install the standalone client](../../migration/01-imports-dependencies.md#check-the-testnet-cli) and verify it below. If `miden +testnet client --version` already reports 0.19, use `miden +testnet client` wherever the examples call `miden-client`.
 
 ```bash title=">_ Terminal"
-midenup show active-toolchain
-miden client --version
+miden-client --version
 ```
 
 <details>
 <summary>Expected output</summary>
 
 ```text
-0.18.0
-miden-client 0.18.2
+miden-client 0.19.1
 ```
 
 </details>
+
+For the Quick Start, [start a local network](../../tools/clients/local-node-testing.md#start-a-local-node) with Docker Compose 2.34.0 or newer. It supplies the test tokens used in the examples. To connect to public Testnet instead, use a [separate client directory](../../tools/network.md#set-up-testnet-explicitly).
 
 ### Troubleshooting
 
@@ -158,7 +159,7 @@ Ensure `$CARGO_HOME/bin` (typically `~/.cargo/bin/`) is in your PATH. This shoul
 echo $PATH | tr ':' '\n' | grep cargo
 ```
 
-**"config error: missing field" when running `miden client` commands**
+**"config error: missing field" when running `miden-client` commands**
 
 If a previous `miden-client.toml` is incompatible with the current client, move
 only that file aside and re-initialize the same scope and network. The CLI loads
@@ -172,7 +173,7 @@ backup rather than overwriting it:
 
 ```bash title=">_ Terminal"
 mv -i .miden/miden-client.toml .miden/miden-client.toml.previous
-miden client init --local --network <NETWORK>
+miden-client init --local --network <NETWORK>
 ```
 
 For a global configuration, move the corresponding global
@@ -185,7 +186,7 @@ network usable on another. If the v0.18 client reports `unexpected end of file`
 when opening a v0.17 SQLite store, check the [cached RPC limits](versioned_docs/version-0.18/builder/migration/07-client-changes.md#quick-fix-for-the-sqlite-store)
 on a backup copy. The repair applies only to the old 16-byte entry.
 
-Do not use `miden client clear-config` for migration or configuration switching.
+Do not use `miden-client clear-config` for migration or configuration switching.
 It recursively removes the entire local `.miden/` directory, including the
 store and private keys; when no local `.miden/` directory exists, it falls back
 to removing the global directory. Its confirmation prompt does not enumerate
@@ -198,48 +199,52 @@ The Quick Start guides let you follow along in either Rust or TypeScript. Scaffo
 
 ### Rust Project
 
-The [Rust compiler](../../migration/10-rust-sdk-compiler.md) and guest SDK use a separate toolchain. Use the compiler channel to create the project. The generated `miden-toolchain.toml` selects it for `miden build`.
+The [Rust compiler](../../migration/10-rust-sdk-compiler.md) and guest SDK use a separate toolchain. Use the [counter template](https://github.com/0xMiden/project-template/tree/190fbd12cfc0ef199362e23924274d1146909f1a) with a 0.19 client. The default bundle for compiler channel `0.17.0` can still generate a 0.17 client.
 
 ```bash title=">_ Terminal"
 midenup install 0.17.0
-miden +0.17.0 new my-test-project
+mkdir project-template
+curl -fsSL https://codeload.github.com/0xMiden/project-template/tar.gz/190fbd12cfc0ef199362e23924274d1146909f1a | tar -xz -C project-template --strip-components=1
+miden +0.17.0 new --template-path ./project-template my-test-project
 cd my-test-project
 ```
 
-If successful, you'll see a new directory with Miden project files. The generated `rust-toolchain.toml` selects the Rust toolchain and components required by the project.
+The workspace uses Rust 1.100.1 for `integration/`. Inside `contracts/`, `rust-toolchain.toml` selects `nightly-2026-09-01` for the 0.15.0 guest SDK. The project's `miden-toolchain.toml` selects compiler 0.11.0 for `miden build`.
 
-In `integration/Cargo.toml`, replace the five Miden entries under `[dependencies]` and add `hex` for reading funding notes. Keep the other dependencies in this file unchanged.
-
-```toml title="integration/Cargo.toml"
-miden-client = { version = "0.18.2", features = ["tonic"] }
-miden-client-sqlite-store = "0.18.2"
-miden-standards = { version = "0.18", features = ["testing"] }
-miden-testing = "0.18"
-miden-mast-package = { version = "0.36", default-features = false }
-hex = "0.4"
-```
-
-For each Rust code example in the following pages, add a new binary under
+For each Rust program in the following pages, add a new binary under
 `integration/src/bin/` and run it with `cargo run --bin <name> --release`.
 
 ### TypeScript Project
 
-The TypeScript examples use the [`@miden-sdk/miden-sdk`](https://www.npmjs.com/package/@miden-sdk/miden-sdk) package and its `MidenClient` API. The SDK ships WebAssembly that runs in the browser, so the simplest runnable setup is a minimal Vite project:
+The TypeScript examples use the [`@miden-sdk/miden-sdk`](https://www.npmjs.com/package/@miden-sdk/miden-sdk) package and its `MidenClient` API. The Miden plugin loads the SDK's WebAssembly and worker files in Vite 5 through 8.
+
+Use the same package manager to create the project, install both packages, and run the dev server.
+
+**npm**
 
 ```bash title=">_ Terminal"
-npm create vite@6 miden-app -- --template vanilla-ts
+npm create vite@latest miden-app -- --template vanilla-ts
 cd miden-app
-npm install @miden-sdk/miden-sdk@0.18.2
+npm install @miden-sdk/miden-sdk@0.19.1
+npm install -D @miden-sdk/vite-plugin@0.19.1
 ```
 
-The Miden plugin supports Vite 5 and 6. Install it to load the SDK's WebAssembly and worker files.
+**Yarn**
+
+Run `yarn create vite miden-app --template vanilla-ts` with Yarn Classic or `yarn dlx create-vite@latest miden-app --template vanilla-ts` with Yarn 2+. Then `cd miden-app`. If Yarn uses Plug'n'Play, run `yarn config set nodeLinker node-modules` before installing the packages so TypeScript 7 can resolve Vite's types.
 
 ```bash title=">_ Terminal"
-npm install -D @miden-sdk/vite-plugin@0.18.2
-# or
-yarn add -D @miden-sdk/vite-plugin@0.18.2
-# or
-pnpm add -D @miden-sdk/vite-plugin@0.18.2
+yarn add @miden-sdk/miden-sdk@0.19.1
+yarn add -D @miden-sdk/vite-plugin@0.19.1
+```
+
+**pnpm**
+
+```bash title=">_ Terminal"
+pnpm create vite@latest miden-app --template vanilla-ts
+cd miden-app
+pnpm add @miden-sdk/miden-sdk@0.19.1
+pnpm add -D @miden-sdk/vite-plugin@0.19.1
 ```
 
 The transaction examples use the multithreaded SDK (`/mt`) to speed up proving in the browser. Enable cross-origin isolation for its workers.
@@ -265,6 +270,10 @@ For each TypeScript snippet in the following pages, save it as `src/demo.ts` (or
 
 ```bash title=">_ Terminal"
 npm run dev
+# or
+yarn dev
+# or
+pnpm dev
 ```
 
 The SDK initialises WebAssembly on first use; open the Vite dev server URL in your browser and watch the devtools console for output.

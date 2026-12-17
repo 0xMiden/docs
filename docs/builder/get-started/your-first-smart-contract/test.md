@@ -41,7 +41,7 @@ From the workspace root, run the integration tests:
 ```bash title="Terminal"
 cd integration
 export MIDENUP_HOME="$(midenup show home)"
-cargo test --release
+cargo test --release --locked
 ```
 
 You should see output confirming the test passes:
@@ -61,7 +61,7 @@ Your project includes a comprehensive test file at `integration/tests/counter_te
 <summary>Test File</summary>
 
 ```rust title="integration/tests/counter_test.rs"
-use std::{path::Path, sync::Arc};
+use std::path::Path;
 
 use anyhow::Context;
 use integration::helpers::{build_project_in_dir, counter_storage_slot, COUNTER_STORAGE_KEY};
@@ -70,13 +70,11 @@ use miden_client::{
         component::InitStorageData, AccountBuilder, AccountComponent, AccountType, StorageMapKey,
     },
     auth::AuthSchemeId,
-    note::NoteScript,
     transaction::RawOutputNote,
-    Word,
 };
-use rand::{rngs::StdRng, SeedableRng};
 use miden_standards::testing::note::NoteBuilder;
 use miden_testing::{AccountState, Auth, MockChain};
+use rand::{rngs::StdRng, SeedableRng};
 
 #[tokio::test]
 async fn counter_test() -> anyhow::Result<()> {
@@ -89,21 +87,15 @@ async fn counter_test() -> anyhow::Result<()> {
     })?;
 
     // Build contracts
-    let contract_package = Arc::new(build_project_in_dir(
-        Path::new("../contracts/counter-account"),
-        true,
-    )?);
-    let note_package = Arc::new(build_project_in_dir(
-        Path::new("../contracts/increment-note"),
-        true,
-    )?);
+    let contract_package = build_project_in_dir(Path::new("../contracts/counter-account"), true)?;
+    let note_package = build_project_in_dir(Path::new("../contracts/increment-note"), true)?;
 
     // Create the counter account with its initial storage through the component schema.
     let counter_storage_slot = counter_storage_slot()?;
     let mut init_storage_data = InitStorageData::default();
     init_storage_data.insert_map_entry(counter_storage_slot.clone(), COUNTER_STORAGE_KEY, 0_u64)?;
 
-    let counter_component = AccountComponent::from_package(contract_package.as_ref().clone(), &init_storage_data)
+    let counter_component = AccountComponent::from_package(contract_package, &init_storage_data)
         .context("failed to build account component from counter package")?;
     let counter_account = builder.add_account_from_builder(
         Auth::BasicAuth {
@@ -115,14 +107,9 @@ async fn counter_test() -> anyhow::Result<()> {
         AccountState::Exists,
     )?;
 
-    let note_script_root = Word::from(
-        NoteScript::from_package(note_package.as_ref())
-            .context("failed to build note script from package")?
-            .root(),
-    );
-    let mut note_rng = StdRng::from_seed(note_script_root.into());
+    let mut note_rng = StdRng::seed_from_u64(0);
     let counter_note = NoteBuilder::new(sender.id(), &mut note_rng)
-        .package((*note_package).clone())
+        .package(note_package)
         .build()
         .context("failed to build counter note from package")?;
 
@@ -132,9 +119,9 @@ async fn counter_test() -> anyhow::Result<()> {
     // Build the mock chain
     let mut mock_chain = builder.build()?;
 
-    // Build the transaction from the committed account and input note
+    // Build the mock transaction
     let transaction = mock_chain
-        .build_transaction(counter_account.id())
+        .build_transaction(counter_account.clone())
         .authenticated_input_note(counter_note.id())
         .build()?;
 
@@ -155,6 +142,7 @@ async fn counter_test() -> anyhow::Result<()> {
         )
         .expect("Failed to get counter value from storage slot");
 
+    // Map values are returned as scalar words in `[value, 0, 0, 0]` layout.
     assert_eq!(
         count[0].as_canonical_u64(),
         1,
@@ -188,21 +176,14 @@ let sender = builder.add_existing_wallet(Auth::BasicAuth {
 ### 2. Building the Contract Packages
 
 ```rust
-let contract_package = Arc::new(build_project_in_dir(
-    Path::new("../contracts/counter-account"),
-    true,
-)?);
-let note_package = Arc::new(build_project_in_dir(
-    Path::new("../contracts/increment-note"),
-    true,
-)?);
+let contract_package = build_project_in_dir(Path::new("../contracts/counter-account"), true)?;
+let note_package = build_project_in_dir(Path::new("../contracts/increment-note"), true)?;
 ```
 
 **What's happening:**
 
 - Just like in the deployment script, we **build both contract packages** (counter account and increment note)
 - The `build_project_in_dir()` function compiles the Rust contracts into Miden packages
-- We wrap them in `Arc` for efficient memory sharing across the test
 
 ### 3. Creating the Test Account and Note
 
@@ -212,7 +193,7 @@ let counter_storage_slot = counter_storage_slot()?;
 let mut init_storage_data = InitStorageData::default();
 init_storage_data.insert_map_entry(counter_storage_slot.clone(), COUNTER_STORAGE_KEY, 0_u64)?;
 
-let counter_component = AccountComponent::from_package(contract_package.as_ref().clone(), &init_storage_data)
+let counter_component = AccountComponent::from_package(contract_package, &init_storage_data)
     .context("failed to build account component from counter package")?;
 let counter_account = builder.add_account_from_builder(
     Auth::BasicAuth {
@@ -224,14 +205,9 @@ let counter_account = builder.add_account_from_builder(
     AccountState::Exists,
 )?;
 
-let note_script_root = Word::from(
-    NoteScript::from_package(note_package.as_ref())
-        .context("failed to build note script from package")?
-        .root(),
-);
-let mut note_rng = StdRng::from_seed(note_script_root.into());
+let mut note_rng = StdRng::seed_from_u64(0);
 let counter_note = NoteBuilder::new(sender.id(), &mut note_rng)
-    .package((*note_package).clone())
+    .package(note_package)
     .build()
     .context("failed to build counter note from package")?;
 ```
@@ -241,7 +217,7 @@ let counter_note = NoteBuilder::new(sender.id(), &mut note_rng)
 - We seed the **counter account's initial storage** through `InitStorageData`, mapping `COUNTER_STORAGE_KEY` to `0` inside the named slot returned by `counter_storage_slot()`
 - `AccountComponent::from_package()` turns the compiled package plus that storage seed into an account component
 - `builder.add_account_from_builder()` registers the account with the mockchain in the `AccountState::Exists` state, so it behaves like an already-deployed account
-- The note is built with `NoteBuilder`, seeded from a `RandomCoin` derived from the note script's MAST root — this keeps note generation deterministic across test runs
+- The note is built with `NoteBuilder`, using `StdRng::seed_from_u64(0)` — this keeps note generation deterministic across test runs
 
 ### 4. Adding the Note to the Mockchain
 
@@ -261,7 +237,7 @@ The counter account does not need a separate `add_account()` call: `add_account_
 
 ```rust
 let transaction = mock_chain
-    .build_transaction(counter_account.id())
+    .build_transaction(counter_account.clone())
     .authenticated_input_note(counter_note.id())
     .build()?;
 

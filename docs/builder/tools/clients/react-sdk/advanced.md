@@ -159,7 +159,7 @@ const { execute, isLoading, error } = useExecuteProgram();
 const result = await execute({
   accountId: contractAccount,
   script: compiledTxScript,
-  foreignAccounts: [counterAccount], // optional
+  foreignAccounts: [counterAccount.id()], // optional
 });
 
 // result.stack is a bigint[] — read indices directly
@@ -279,7 +279,7 @@ The flow progresses through `idle` → `creating` → `funding` → `consuming` 
 | `error` | Non-null if any step failed |
 | `reset()` | Clears session data (and any persisted state under `storagePrefix`) |
 
-Session state persists under the configurable `storagePrefix` (default `"miden-session"`) so page reloads can resume mid-flow.
+Session state persists under the configurable `storagePrefix` (default `"miden-session"`). With a named local store, the session also depends on `storeName`. Keep both values to resume after a reload.
 
 ## `useExportStore` / `useImportStore`
 

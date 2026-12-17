@@ -40,6 +40,7 @@ const { txId, note } = await client.transactions.send({
   to: recipientWallet,
   token: faucet,
   amount: 100n,
+  type: "private",
   returnNote: true,
 });
 // `note` is guaranteed non-null when returnNote is true
@@ -81,7 +82,7 @@ await client.transactions.consume({
 
 ### `consumeAll`
 
-Consumes every available note for an account, up to an optional limit. Useful for quickly draining an inbox.
+Consumes the P2ID and P2IDE payments returned by [`listAvailable`](./notes.md#list-consumable-notes-for-an-account), up to an optional limit. For other scripts, inspect the note and pass it explicitly to `consume`.
 
 ```typescript
 const result = await client.transactions.consumeAll({ account: wallet });

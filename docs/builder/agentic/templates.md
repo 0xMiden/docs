@@ -23,19 +23,19 @@ git submodule status --recursive
 python3 --version
 ```
 
-The v0.17 template uses the following versions. They differ intentionally; do not change every package to `0.17.0`.
+The v0.19 template uses a separate toolchain for the contracts. Check each layer against its own version.
 
 | Layer | Version |
 | --- | --- |
 | Miden channel / compiler / guest Rust SDK | `0.17.0` / `0.11.0` / `0.15.0` |
-| Protocol / Rust client and store / VM | `0.17.1` / `0.17.2` / `0.35.0` |
-| Disposable local-node components | `0.17.0`, digest-pinned |
-| Browser core / React, adapters and tooling | `0.17.1` / `0.17.0` |
-| Contract Rust toolchain | `nightly-2026-09-01` |
+| Protocol / Rust client and store / VM | `0.19.0` / `0.19.1` / `0.36.7` |
+| Disposable local-node components | `0.18.4`, digest-pinned |
+| Web SDK, React, adapters and tooling | `0.19.1` |
+| Host / contract Rust toolchains | `1.100.1` / `nightly-2026-09-01` |
 
-The project submodule is pinned to `e941949b1cb244f1557ace1c58dca0dc7a898da8`; the frontend is pinned to `71fb5bb0a205224d04a7d0264fad2cecc8d4478d`. Compare your checkout before using this workflow.
+The project submodule is pinned to `190fbd12cfc0ef199362e23924274d1146909f1a`; the frontend is pinned to `ea5778e7b3593096d3e4c9e10571211d025287bd`. Compare your checkout before using this workflow.
 
-The v0.17 docs snapshot includes Rust client and node sources at `0.17.3`. This template pins the Rust client to `0.17.2`. For a v0.17 project, start with the v0.18 instructions linked at the top of the [migration guide](../migration/index.md). Then upgrade to v0.19 and [test your compiled packages](../migration/10-rust-sdk-compiler.md) before syncing with public Testnet.
+If you are upgrading an existing project, follow the [migration guide](../migration/index.md) and [test your compiled packages](../migration/10-rust-sdk-compiler.md) before syncing with public Testnet.
 
 ## Load the right instructions
 
@@ -59,7 +59,7 @@ In `frontend-template`, browser API instructions ship with the installed npm pac
 
 Keep those packages as the source for browser APIs. The optional [agent-tools bundle](tools.md) provides Rust, MASM, and protocol knowledge; it does not supply a duplicate frontend bundle.
 
-An install or `prepare` exit can hide a failed context sync. [Check package guides, pointers, and copied skills](#optional-automated-context-check) before relying on automatic guidance. The consumer checker targets stable v0.17, even when you are reading the separate Current/Next documentation channel.
+An install or `prepare` exit can hide a failed context sync. [Check package guides, pointers, and copied skills](#optional-automated-context-check) before relying on automatic guidance. Use an agent-tools checkout that matches the template.
 
 A useful first request:
 
@@ -67,32 +67,34 @@ A useful first request:
 
 ## Optional automated context check
 
-For a file-based context check, use Python 3.11+ and the [agent-tools](https://github.com/0xMiden/agent-tools) checker. If you do not already have its checkout, clone it beside agentic-template while your shell remains at the agentic-template root:
+For a file-based context check of this template, use Python 3.11+ and the [v0.19 agent-tools checker](https://github.com/0xMiden/agent-tools/tree/b746c50e25bb027bc78ab7510e2a9bc2c15b44a9). If you do not already have its checkout, clone it beside agentic-template while your shell remains at the agentic-template root:
 
 ```bash
 git clone https://github.com/0xMiden/agent-tools.git ../agent-tools
 ```
+
+Check that `../agent-tools/release.json` specifies `0.19`. If the default branch has moved on, use the linked revision for this template.
 
 Then check the installed template subprojects:
 
 ```bash
 python3 ../agent-tools/scripts/agent_tools.py check-consumer \
   --project project-template --profile rust \
-  --docs-version 0.17 --docs-channel stable
+  --docs-version 0.19 --docs-channel stable
 python3 ../agent-tools/scripts/agent_tools.py check-consumer \
   --project frontend-template --profile web --agent codex \
-  --docs-version 0.17 --docs-channel stable
+  --docs-version 0.19 --docs-channel stable
 ```
 
-The Rust check reads `Cargo.lock` and `miden-toolchain.toml`. The Web check requires the installed dependencies from setup and compares exact declarations, resolved npm v2/v3 or Yarn v1 locks, guides/skills, copied skills, root guide pointers, and the `prepare` declaration. Its reference versions are core SDK `0.17.1` and React/Vite/initializer `0.17.0`; validate other versions or lock formats separately.
+The Rust check reads `Cargo.lock` and `miden-toolchain.toml`. The Web check requires the installed dependencies from setup and compares exact declarations, resolved npm v2/v3 or Yarn v1 locks, guides/skills, copied skills, root guide pointers, and the `prepare` declaration. It expects version `0.19.1` of the core SDK, React package, Vite plugin, and initializer.
 
-Use `--agent claude` or `--agent cursor` for those environments. Claude needs either an `@AGENTS.md` import or the package-guide pointers directly in `CLAUDE.md`. The checker targets stable v0.17; `--docs-channel current` refers to unstable Current/Next and fails this release-context check.
+Use `--agent claude` or `--agent cursor` for those environments. Claude needs either an `@AGENTS.md` import or the package-guide pointers directly in `CLAUDE.md`. For the pinned template, `stable` describes the v0.19 release context. A `pending` docs status means the checker verified the project files only. Current/Next remains unstable.
 
 Its JSON deliberately leaves live docs, compiler execution, and hook execution unverified. A passing file check is not evidence that an agent loaded instructions or a hook ran. Installing the extra agent-tools skill bundle is optional and is not required to run this checker.
 
 ## Repair missing frontend pointers
 
-The pinned frontend can have correctly synced skills but missing root package-guide pointers. Inspect the installed initializer if the guides are not referenced by the frontend's root instructions or the Web check reports that gap. After reviewing its changes, run it in the frontend directory without changing your shell's workspace root:
+If the Web check reports missing package-guide pointers in the frontend’s root instructions, inspect the installed initializer. After reviewing its changes, run it in the frontend directory without changing your shell's workspace root:
 
 ```bash
 (cd frontend-template && node node_modules/@miden-sdk/create/dist/cli.js)

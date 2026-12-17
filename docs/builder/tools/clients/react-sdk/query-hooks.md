@@ -96,7 +96,7 @@ Return type (`AccountResult`):
 
 ## `useNotes(filter?)`
 
-Lists input notes (received) and consumable notes (ready to claim) with optional filtering. `consumableNotes` and `consumableNoteSummaries` exclude notes locked until a later block; sync again after they unlock.
+Lists received notes and claimable P2ID and P2IDE payments with optional filtering. `consumableNotes` and `consumableNoteSummaries` exclude notes locked until a later block; sync again after they unlock.
 
 ```tsx
 import { useNotes } from "@miden-sdk/react";

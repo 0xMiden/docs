@@ -2,7 +2,7 @@
 
 > Miden is a privacy-preserving blockchain where users execute and prove transactions locally. Accounts are programmable smart contracts, notes are programmable messages, and private state stays client-side unless a developer opts for public accounts or notes.
 
-- [Docs home](https://docs.miden.xyz/): Latest stable docs, currently 0.17.
+- [Docs home](https://docs.miden.xyz/): Latest stable docs, currently 0.18.
 - [Next / unstable builder docs](https://docs.miden.xyz/next/builder/): Development guides, including the migration to 0.19.
 - [Next / unstable reference](https://docs.miden.xyz/next/reference/): Current development protocol, VM, node, and compiler docs.
 - [Agent skill](https://docs.miden.xyz/skill.md): Compact Miden context for AI coding assistants.
@@ -46,7 +46,7 @@
 - [Testing Helpers](https://docs.miden.xyz/builder/tutorials/helpers/testing): Testing patterns for Miden applications.
 - [Debugging Helpers](https://docs.miden.xyz/builder/tutorials/helpers/debugging): Debugging transaction and MASM failures.
 - [Common Pitfalls](https://docs.miden.xyz/builder/tutorials/helpers/pitfalls): Practical issues developers hit while building.
-- [Migration Guide](https://docs.miden.xyz/builder/migration/): Upgrade from 0.16 to 0.17.
+- [Migration Guide](https://docs.miden.xyz/builder/migration/): Upgrade from 0.17 to 0.18.
 - [Next migration guide](https://docs.miden.xyz/next/builder/migration/): Upgrade from 0.18 to 0.19.
 
 ## Guardian and Application Patterns

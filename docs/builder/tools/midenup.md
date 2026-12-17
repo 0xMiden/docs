@@ -59,10 +59,10 @@ Run `miden --version`. If you see "command not found," add `$CARGO_HOME/bin` (de
 
 ```bash
 midenup install testnet       # follows the release named by the testnet manifest
-midenup install 0.18.0        # pin to a specific release line
+midenup install 0.17.0        # install the Rust contract compiler
 ```
 
-Check the [network requirements](./network.md#network-availability) before using a channel alias. Channel `0.18.0` includes the client but omits `midenc` and `cargo-miden`. For `miden new` and `miden build`, follow the [Rust project setup](../get-started/setup/installation.md#rust-project).
+Check the [network requirements](./network.md#network-availability) before using a channel alias. Check `miden +testnet client --version` before syncing. The alias can still supply an [older client](../migration/01-imports-dependencies.md#check-the-testnet-cli). For `miden new` and `miden build`, follow the [Rust project setup](../get-started/setup/installation.md#rust-project).
 
 ### Switch the active toolchain
 
@@ -84,13 +84,13 @@ midenup update testnet        # follow updates to the testnet toolchain
 
 ### Run a local node
 
-Use Docker with Compose v2.34.0 or newer to run a local network:
+Use Docker with Compose v2.34.0 or newer. These commands run the node selected by the `testnet` channel. If it supplies node 0.18.3, [start node 0.18.4 directly](./clients/local-node-testing.md#start-a-local-node) for protocol 0.19.
 
 ```bash
-midenup install 0.18.0 --component node
-miden +0.18.0 node up
-miden +0.18.0 node logs
-miden +0.18.0 node down
+midenup install testnet --component node
+miden +testnet node up
+miden +testnet node logs
+miden +testnet node down
 ```
 
 `up` starts the network in the background. `down` stops it and keeps its volumes.
