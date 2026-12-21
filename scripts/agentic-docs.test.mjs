@@ -6,10 +6,15 @@ import {loadFreshModule} from '@docusaurus/utils';
 import {compile} from '@mdx-js/mdx';
 import yaml from 'yaml';
 
+const templateRevision = 'a95753e1724528209078c6b634d9af6355f56ecf';
+const toolsRevision = 'b746c50e25bb027bc78ab7510e2a9bc2c15b44a9';
 const versions = [
   {root: 'docs', sidebar: 'sidebars.ts'},
   {root: 'versioned_docs/version-0.17', sidebar: 'versioned_sidebars/version-0.17-sidebars.json'},
 ];
+if (existsSync('versioned_docs/version-0.19')) {
+  versions.push({root: 'versioned_docs/version-0.19', sidebar: 'versioned_sidebars/version-0.19-sidebars.json'});
+}
 const directory = 'builder/agentic';
 
 function readPage(root, name) {
@@ -86,12 +91,20 @@ for (const {root, sidebar} of versions) {
     const setup = readPage(root, 'setup');
     const checks = readPage(root, 'templates');
     const commands = bashCommands(setup);
-    const clone = 'git clone --recurse-submodules https://github.com/0xMiden/agentic-template\ncd agentic-template';
+    const clone = root === 'versioned_docs/version-0.17'
+      ? 'git clone --recurse-submodules https://github.com/0xMiden/agentic-template\ncd agentic-template'
+      : 'git clone https://github.com/0xMiden/agentic-template\ncd agentic-template';
     const position = commands.indexOf(clone);
-    assert.ok(position >= 0, 'canonical recursive clone and cd must appear together');
+    assert.ok(position >= 0, 'canonical clone and cd must appear together');
     assert.ok(setup.indexOf('## Prerequisites') < setup.indexOf(clone));
     assert.doesNotMatch(commands.slice(0, position), /git (?:rev-parse|submodule)|bash (?:scripts\/|setup\.sh)|cd (?:project|frontend)-template|node node_modules/);
     assert.ok(commands.indexOf('bash setup.sh') > position + clone.length);
+    if (root !== 'versioned_docs/version-0.17') {
+      const pinned = `git switch --detach ${templateRevision}\ngit submodule update --init --recursive`;
+      assert.ok(commands.indexOf(pinned) > position, 'select the template before initializing submodules');
+      assert.ok(commands.indexOf(pinned) < commands.indexOf('bash setup.sh'));
+      assert.ok(bashCommands(checks).includes(`git -C ../agent-tools switch --detach ${toolsRevision}\npython3 ../agent-tools/`));
+    }
     assert.match(commands, /git submodule update --init --recursive/);
     assert.doesNotMatch(commands, /--remote/);
     assert.doesNotMatch(commands, /journey\.sh doctor|rustc --version|midenup show|node --version|yarn --version|check-consumer/);
@@ -160,11 +173,23 @@ for (const {root, sidebar} of versions) {
   }
 }
 
-test('current and 0.17 onboarding keep the same commands and page titles', () => {
+test('current onboarding updates the 0.17 checker and contract commands and keeps page titles', () => {
   for (const name of ['index', 'setup', 'templates', 'first-app', 'verify', 'tools']) {
     const current = readPage('docs', name);
     const stable = readPage('versioned_docs/version-0.17', name);
-    assert.equal(bashCommands(current), bashCommands(stable), `${name}: command drift`);
+    // The v0.19 journey script sets MIDENUP_HOME for the build helper.
+    const expected = bashCommands(stable)
+      .replace('git clone --recurse-submodules ', 'git clone ')
+      .replace('git submodule update', `git switch --detach ${templateRevision}\ngit submodule update`)
+      .replace('python3 ../agent-tools/', `git -C ../agent-tools switch --detach ${toolsRevision}\npython3 ../agent-tools/`)
+      .replace('cd agent-tools\n', `cd agent-tools\ngit switch --detach ${toolsRevision}\n`)
+      .replaceAll('--docs-version 0.17', '--docs-version 0.19')
+      .replace(`(
+  MIDENUP_HOME="$(midenup show home)"
+  export MIDENUP_HOME
+  bash scripts/journey.sh contracts
+)`, 'bash scripts/journey.sh contracts');
+    assert.equal(bashCommands(current), expected, `${name}: command drift`);
     assert.equal(yaml.parse(current.split('---')[1]).title,
       yaml.parse(stable.split('---')[1]).title, `${name}: title drift`);
   }

@@ -8,10 +8,10 @@ In this section, you'll set up a new Miden project and understand the structure 
 
 ## Setting Up Your Project
 
-Use the [Rust project setup](../setup/installation.md#rust-project), naming the project `counter-project`. Apply the same `integration/Cargo.toml` changes after creating it.
+Use the [Rust project setup](../setup/installation.md#rust-project), naming the project `counter-project`. If you already downloaded the template, run these commands from the directory containing `project-template/`:
 
 ```bash title=">_ Terminal"
-miden +0.17.0 new counter-project
+miden +0.17.0 new --template-path ./project-template counter-project
 cd counter-project
 ```
 
@@ -20,6 +20,7 @@ This creates a workspace with the following structure:
 ```text
 counter-project/
 ├── contracts/                   # Each contract as individual crate
+│   ├── rust-toolchain.toml      # Guest Rust toolchain
 │   ├── counter-account/         # Example: Counter account contract
 │   │   ├── miden-project.toml   # Miden package manifest
 │   │   └── src/lib.rs
@@ -29,6 +30,7 @@ counter-project/
 ├── integration/                 # Integration crate (scripts + tests)
 │   ├── src/
 │   │   ├── bin/                 # Rust binaries for onchain interactions
+│   │   ├── funding.rs           # Native fee funding
 │   │   ├── lib.rs
 │   │   └── helpers.rs           # Temporary helper file
 │   └── tests/                   # Test files
@@ -97,22 +99,16 @@ cross-component dependencies in the published SDK.
 
 ## Building Your Contracts
 
-Add this line under `[build-dependencies]` in both `contracts/counter-account/Cargo.toml` and `contracts/increment-note/Cargo.toml`. It enables the `syn` feature required by `miden-base-macros`.
-
-```toml
-syn = { version = "2", features = ["visit-mut"] }
-```
-
 From the workspace root, build the account first, then the note:
 
 ```bash title=">_ Terminal"
 # Build the counter account contract
 cd contracts/counter-account
-miden build
+miden build --release
 
 # Build the increment note contract
 cd ../increment-note
-miden build
+miden build --release
 cd ../..
 ```
 

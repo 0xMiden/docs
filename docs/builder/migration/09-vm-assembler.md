@@ -1,29 +1,17 @@
 ---
 sidebar_position: 9
 title: "VM & Assembler Changes"
-description: "Distinguish package format 7 from debug format 4 and migrate tooling that reads or strips debug sections."
+description: "Review VM patch updates that affect sparse Merkle paths, tracing and the reproducibility of compiled packages."
 ---
 
 # VM & assembler changes
 
-## Check which part of a package you read
+The [Rust client v0.19.1 lockfile](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/Cargo.lock) still uses VM and crypto crates **0.36.2**. The [Web SDK v0.19.1](https://github.com/0xMiden/web-sdk/blob/v0.19.1/Cargo.lock) resolves them to **0.36.3** and [node v0.18.4](https://github.com/0xMiden/node/blob/v0.18.4/Cargo.lock) to **0.36.6**. Check your own `Cargo.lock`. If these dependencies did not change, skip this page.
 
-Both v0.17 and v0.18 use `.masp` **package format 7.0.0**. Inside the package, VM v0.35 used debug-info version 3 and VM v0.36 writes version 4. The outer package can deserialize successfully even when a tool that decodes its debug section fails. [Package envelope](https://github.com/0xMiden/miden-vm/blob/v0.36.1/crates/mast-package/src/package/serialization/mod.rs) · [Debug section decoder](https://github.com/0xMiden/miden-vm/blob/v0.36.1/crates/mast-package/src/debug_info/serialization.rs)
+## Check updates within the 0.36 line
 
-| What consumes the artifact? | How to verify it |
+| If your update crosses… | What to check |
 | --- | --- |
-| An app that loads an account component or note script | Load the actual package with the v0.18 SDK, check the script root or account interface, then execute a representative transaction with its dependencies. |
-| A debugger, source mapper or package inspector | Reassemble the package with VM v0.36 debug information and read the section with a v0.36 decoder. |
-| A tool that creates or strips debug sections | Handle errors from checked encoding and stripping before writing the output. |
-
-An old debug section read by the new decoder reports `unsupported debug_info version: 3, expected 4`. Version 4 stores inline-call frames as operation ranges. If your tool previously iterated over a row for every operation, use the range information when resolving a call site. [VM v0.36.0 release](https://github.com/0xMiden/miden-vm/releases/tag/v0.36.0)
-
-## Handle encoding and stripping errors
-
-Use `PackageDebugInfo::to_bytes_with_standard_limits` if you emit debug metadata. Oversized payloads, string tables or type tables now return a checked error. `Package::strip_debug_info` strips an embedded kernel one level deep. If a kernel embeds another kernel, handle `PackageStripError::NestedEmbeddedKernel`. [Checked encoder](https://github.com/0xMiden/miden-vm/blob/v0.36.1/crates/mast-package/src/debug_info/serialization.rs) · [Stripping errors](https://github.com/0xMiden/miden-vm/blob/v0.36.1/crates/mast-package/src/package/error.rs)
-
-## Update scripts that read or write VM artifacts
-
-From VM v0.36.2, the bounded readers accept regular files and symlinks to regular files. A pipeline that passed a FIFO or process substitution as a file argument should write a temporary regular file instead. The limits are 512 MiB for packages, 64 MiB for input JSON and 64 KiB for output JSON read by the CLI.
-
-The CLI now writes proofs and output JSON to temporary files and replaces their destinations. A destination symlink gets replaced by a regular file. If your pipeline must update the target of a symlink, pass the target path directly. Check the new file's permissions because replacement uses normal file creation permissions. [VM v0.36.2 release](https://github.com/0xMiden/miden-vm/releases/tag/v0.36.2)
+| [0.36.4](https://github.com/0xMiden/miden-vm/releases/tag/v0.36.4) | `PartialSmt::add_path` requires a logical depth of 64. A shorter path returns `MerkleError::InvalidPathLength(64)`. Include implicit empty siblings when checking depth. Failed insertions now leave both `PartialSmt` and `PartialMerkleTree` unchanged. |
+| [0.36.5](https://github.com/0xMiden/miden-vm/releases/tag/v0.36.5) | If you collect execution or proving timings at `INFO`, enable `TRACE` for the relevant targets, `miden::vm::execute`, `miden::vm::trace` or `miden::vm::prove`. |
+| [0.36.6](https://github.com/0xMiden/miden-vm/releases/tag/v0.36.6) and [0.36.7](https://github.com/0xMiden/miden-vm/releases/tag/v0.36.7) | Source path trimming now removes absolute checkout paths from packages. The embedded core library picks up the fix in 0.36.7. If you compare package bytes in CI, rebuild from two directories and check any changed checksums against the [script roots you ship](./10-rust-sdk-compiler.md). |

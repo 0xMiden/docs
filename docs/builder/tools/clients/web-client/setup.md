@@ -10,14 +10,14 @@ sidebar_position: 2
 Add `@miden-sdk/miden-sdk` to your project.
 
 ```bash
-npm install @miden-sdk/miden-sdk@0.18.2
+npm install @miden-sdk/miden-sdk@0.19.1
 # or
-yarn add @miden-sdk/miden-sdk@0.18.2
+yarn add @miden-sdk/miden-sdk@0.19.1
 # or
-pnpm add @miden-sdk/miden-sdk@0.18.2
+pnpm add @miden-sdk/miden-sdk@0.19.1
 ```
 
-For Vite 5 or 6, install and configure the [Miden plugin](../../../get-started/setup/installation.md#typescript-project) to load the WebAssembly and worker files.
+For Vite 5 through 8, install and configure the [Miden plugin](../../../get-started/setup/installation.md#typescript-project) to load the WebAssembly and worker files.
 
 The SDK targets modern browsers (Chrome, Firefox, Safari, Edge). The browser build uses WebAssembly and a Web Worker when available. Under Node 20+, the package automatically selects its native N-API binding with SQLite-backed storage.
 
@@ -37,7 +37,7 @@ Every operation goes through a `MidenClient` instance. The examples use the [loc
 import { MidenClient } from "@miden-sdk/miden-sdk";
 
 // Local Docker Compose node (gRPC-Web)
-const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", autoSync: true });
+const client = await MidenClient.create({ rpcUrl: "http://rpc.localhost", storeName: "my-app-local", autoSync: true });
 
 // Native RPC (Node.js) — "localhost" / "local" resolves to http://localhost:57291
 const local = await MidenClient.create({ rpcUrl: "localhost" });
@@ -45,6 +45,7 @@ const local = await MidenClient.create({ rpcUrl: "localhost" });
 // Any custom URL
 const custom = await MidenClient.create({
   rpcUrl: "https://my-node.example.com",
+  storeName: "my-app-custom",
 });
 
 // Mock chain (see the Testing guide)
@@ -67,7 +68,7 @@ All factories are async because they initialize the platform runtime and client 
 | `feeFaucetId` | `string` | Optional fee faucet ID (hex or bech32) before the first sync. After syncing, the client reads it from the chain's protocol configuration. |
 | `autoSync` | `boolean` | When `true`, the client runs one sync pass before the promise resolves. |
 | `seed` | `string \| Uint8Array` | Seed for deterministic RNG. Strings are hashed to 32 bytes via SHA-256. |
-| `storeName` | `string` | Store isolation key (IndexedDB database name in browsers). Set this to keep multiple clients' data separate in the same origin. |
+| `storeName` | `string` | Store isolation key (IndexedDB database name in browsers). Use a separate name per chain. |
 | `keystore` | `{ getKey, insertKey, sign }` | Browser-only external keystore callbacks. Leave unset to use the built-in keystore; Node uses its filesystem keystore. |
 | `callbackTimeoutMs` | `number` | Worker timeout for external keystore callbacks. By default `sign` waits indefinitely and `getKey` and `insertKey` wait 30 seconds. A positive value bounds all three. Set `0` to disable timeouts. |
 | `useWorker` | `boolean` | Browser-only. Defaults to `true`; set it to `false` for callback provers or single-WebView native shells. |
@@ -93,7 +94,7 @@ const a = await MidenClient.create({ rpcUrl: "http://rpc.localhost", storeName: 
 const b = await MidenClient.create({ rpcUrl: "http://rpc.localhost", storeName: "wallet-b" });
 ```
 
-Each call creates its own IndexedDB database. The two wallets' state never crosses over.
+Each name selects a separate IndexedDB database. Reopen a wallet on the same origin with its original store name. If you used the default, leave `storeName` unset. [Back up the store](./sync.md#store-backup-and-restore) before upgrading.
 
 ## Keystores and authentication
 

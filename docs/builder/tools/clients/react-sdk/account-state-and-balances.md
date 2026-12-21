@@ -22,7 +22,7 @@ The important boundary is:
 - **`useExecuteProgram()`** runs locally and does not prove, submit, or change state.
 
 For the full package README and source-level examples, see
-[`web-sdk/packages/react-sdk/README.md`](https://github.com/0xMiden/web-sdk/blob/v0.18.2/packages/react-sdk/README.md).
+[`web-sdk/packages/react-sdk/README.md`](https://github.com/0xMiden/web-sdk/blob/v0.19.1/packages/react-sdk/README.md).
 
 ## Provider setup
 
@@ -36,6 +36,7 @@ export function App() {
     <MidenProvider
       config={{
         rpcUrl: "http://rpc.localhost",
+        storeName: "my-app-local",
         prover: "local",
         noteTransportUrl: "http://ntl.localhost", // requires the note-transport profile
         autoSyncInterval: 15_000,
@@ -76,7 +77,7 @@ If this returns `undefined`, the app has no connected signer and no local accoun
 
 ## Render all fungible balances
 
-`useAccount(accountId)` returns the full account plus `assets`, which are extracted from the account vault and decorated with token metadata when it is available.
+`useAccount(accountId)` returns the full account plus `assets`, which are extracted from the account vault and decorated with token metadata when it is available. Until the decimals are known, display the amount in base units.
 
 ```tsx
 import {
@@ -87,13 +88,9 @@ import {
 
 type BalancePanelProps = {
   accountId?: string;
-  fallbackDecimals?: number;
 };
 
-export function BalancePanel({
-  accountId,
-  fallbackDecimals = 8,
-}: BalancePanelProps) {
+export function BalancePanel({ accountId }: BalancePanelProps) {
   const { account, assets, isLoading, error, refetch } = useAccount(accountId);
   const { sync, isSyncing } = useSyncState();
 
@@ -121,12 +118,14 @@ export function BalancePanel({
       ) : (
         <ul>
           {assets.map((asset) => {
-            const decimals = asset.decimals ?? fallbackDecimals;
+            const amount = asset.decimals == null
+              ? `${asset.amount} base units`
+              : formatAssetAmount(asset.amount, asset.decimals);
             const label = asset.symbol ?? asset.assetId;
 
             return (
               <li key={asset.assetId}>
-                {formatAssetAmount(asset.amount, decimals)} {label}
+                {amount} {label}
               </li>
             );
           })}
@@ -141,7 +140,7 @@ export function BalancePanel({
 
 ## Render one token balance
 
-For a single known faucet, use the `getBalance(assetId)` helper. It returns `0n` when the account does not hold that asset.
+For a known faucet, pass its decimal precision and use the `getBalance(assetId)` helper. It returns `0n` when the account does not hold that asset.
 
 ```tsx
 import { formatAssetAmount, useAccount } from "@miden-sdk/react";
@@ -150,14 +149,14 @@ type TokenBalanceProps = {
   accountId?: string;
   faucetId: string;
   symbol?: string;
-  decimals?: number;
+  decimals: number;
 };
 
 export function TokenBalance({
   accountId,
   faucetId,
   symbol = "TOKEN",
-  decimals = 8,
+  decimals,
 }: TokenBalanceProps) {
   const { getBalance, isLoading, error } = useAccount(accountId);
   const balance = getBalance(faucetId);

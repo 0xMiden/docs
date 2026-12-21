@@ -85,6 +85,13 @@ function ConnectButton() {
 
 ### MidenFi wallet adapter
 
+Install the adapter alongside the [React SDK](./setup.md#install). Its Miden wallet dependency requires TypeScript 5. If your Vite project uses a newer version, select TypeScript 5 before installing the adapter.
+
+```bash
+npm install -D typescript@5
+npm install @miden-sdk/miden-wallet-adapter-base@0.19.1 @miden-sdk/miden-wallet-adapter-react@0.19.1
+```
+
 ```tsx
 import { WalletAdapterNetwork } from "@miden-sdk/miden-wallet-adapter-base";
 import { MidenFiSignerProvider } from "@miden-sdk/miden-wallet-adapter-react";
@@ -125,7 +132,7 @@ import { AccountStorageMode } from "@miden-sdk/miden-sdk";
 
 const signer: SignerContextValue = {
   name: "MyWallet",
-  storeName: `mywallet_${signingService.identity}`,
+  storeName: `mywallet_local_${signingService.identity}`,
   isConnected: signingService.isConnected,
   accountConfig: {
     publicKeyCommitment: signingService.publicKeyCommitment,
@@ -147,7 +154,7 @@ const signer: SignerContextValue = {
 </SignerContext.Provider>
 ```
 
-Build this value inside your provider's render and update it when the connection changes. Use a unique `storeName` per signing identity to isolate each user's database.
+Build this value inside your provider's render and update it when the connection changes. Use a unique `storeName` per signing identity and chain to isolate each wallet's database.
 
 An account ID alone cannot recover a private account's state.
 

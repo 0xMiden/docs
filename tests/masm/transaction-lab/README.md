@@ -1,8 +1,8 @@
 # MASM transaction local validation fixture
 
 Executable local validation fixture for the MASM transaction scripts, MockChain testing, and debugging guides.
-Requires Rust 1.98.1. Protocol, standards, transaction, and testing crates are pinned to 0.18.0.
-The lockfile resolves their VM dependencies to 0.36.2.
+Requires Rust 1.98.1. Protocol, standards, transaction, and testing crates are pinned to 0.19.0.
+The lockfile resolves their VM dependencies to 0.36.7.
 
 Run these checks before pushing changes to those guides or this fixture. The full
 local checklist is in [the MASM fixture README](../README.md).

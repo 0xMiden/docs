@@ -2,6 +2,7 @@
 // at an existing installation. Mobile checks use viewports, not physical devices.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const stableVersion = require('../versions.json')[0];
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.PREVIEW_URL || 'http://127.0.0.1:4187';
 const evidence = process.env.DOCS_UI_SCREENSHOT_DIR || '../screenshots';
@@ -53,7 +54,7 @@ fs.mkdirSync(evidence, {recursive:true});
  }
  fs.writeFileSync(evidence+'/tab-geometry.json',JSON.stringify(samples,null,2));await page.setViewportSize({width:1440,height:1000});await home();await page.getByLabel('Setup documentation version').selectOption('stable');
  });
- await check('manual setup and published agent guide',async()=>{await page.getByRole('button',{name:'Use an agent',exact:true}).click();assert.equal(await page.getByRole('tab',{name:'Agent-assisted'}).getAttribute('aria-selected'),'true');const guide=page.getByRole('link',{name:'Read the agent-assisted guide'});assert((await guide.getAttribute('href')).endsWith('/builder/agentic/'));await guide.click();await page.getByRole('heading',{name:'Build with an agent',exact:true}).waitFor();await page.goBack();await page.getByRole('tab',{name:'Manual setup'}).waitFor();await page.getByRole('tab',{name:'Agent-assisted'}).click();await page.keyboard.press('ArrowLeft');assert.equal(await page.getByRole('tab',{name:'Manual setup'}).getAttribute('aria-selected'),'true');});
+ await check('manual setup and published agent guide',async()=>{await page.getByRole('button',{name:'Use an agent',exact:true}).click();assert.equal(await page.getByRole('tab',{name:'Agent-assisted'}).getAttribute('aria-selected'),'true');const guide=page.getByRole('link',{name:'Read the agent-assisted guide'});assert((await guide.getAttribute('href')).endsWith('/builder/agentic/'));await guide.click();await page.getByRole('heading',{name:'Agentic',exact:true}).waitFor();await page.goBack();await page.getByRole('tab',{name:'Manual setup'}).waitFor();await page.getByRole('tab',{name:'Agent-assisted'}).click();await page.keyboard.press('ArrowLeft');assert.equal(await page.getByRole('tab',{name:'Manual setup'}).getAttribute('aria-selected'),'true');});
  await check('keyboard focus is visible',async()=>{const tab=page.getByRole('tab',{name:'Manual setup'});await tab.focus();assert.equal(await tab.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');});
  await check('copy command reports success',async()=>{await context.grantPermissions(['clipboard-read','clipboard-write']);await page.getByRole('button',{name:'Copy installation command'}).click();await page.getByRole('status').getByText('Copied to clipboard',{exact:true}).waitFor();});
  await check('milestones reveal the corresponding guide',async()=>{await page.getByRole('button',{name:'3 Test',exact:true}).click();await page.getByRole('link',{name:'Read the test guide'}).waitFor();});
@@ -65,10 +66,10 @@ fs.mkdirSync(evidence, {recursive:true});
  const samples=[];
  for(const version of ['stable','current']){
  await page.getByLabel('Setup documentation version').selectOption(version);await page.evaluate(()=>new Promise(requestAnimationFrame));
- const tags=await page.locator('.dsla-search-field').getAttribute('data-tags');assert(tags.includes(version==='current'?'docs-default-current':'docs-default-0.17'),tags);
+ const tags=await page.locator('.dsla-search-field').getAttribute('data-tags');assert(tags.includes(version==='current'?'docs-default-current':`docs-default-${stableVersion}`),tags);
  const build=page.locator('.navbar__link').filter({hasText:/^Build$/});const reference=page.locator('.navbar__link').filter({hasText:/^Reference$/});
  const buildHref=await build.getAttribute('href'),referenceHref=await reference.getAttribute('href');assert.equal(buildHref.includes('/next/'),version==='current');assert.equal(referenceHref.includes('/next/'),version==='current');
- const displayed=await page.locator('.navbar__item.dropdown > .navbar__link').first().innerText();assert(version==='current'?/unstable|current|next/i.test(displayed):displayed.includes('0.17'),displayed);
+ const displayed=await page.locator('.navbar__item.dropdown > .navbar__link').first().innerText();assert(version==='current'?/unstable|current|next/i.test(displayed):displayed.includes(stableVersion),displayed);
  await page.getByRole('button',{name:'Search documentation',exact:true}).click();await page.locator('.aa-DetachedContainer .aa-Input').fill('agentic');await page.locator('.aa-ItemLink').first().waitFor();
  const links=await page.locator('.aa-ItemLink').evaluateAll(els=>els.map(el=>el.getAttribute('href')).filter(href=>/\/(builder|reference)\//.test(href)));assert(links.length>0);for(const href of links)assert.equal(href.includes('/next/'),version==='current',href);
  await page.keyboard.press('Escape');await page.locator('.aa-DetachedContainer').waitFor({state:'detached'});samples.push({version,tags,buildHref,referenceHref,displayed,searchLinks:links});
@@ -76,11 +77,11 @@ fs.mkdirSync(evidence, {recursive:true});
  }
  fs.writeFileSync(evidence+'/home-version-context.json',JSON.stringify(samples,null,2));
  // A real stable doc must continue to control its navbar/search context.
- await page.goto(base+'/builder/get-started/');await page.getByRole('heading',{name:'Quick Start',exact:true}).waitFor();assert((await page.locator('.dsla-search-field').getAttribute('data-tags')).includes('docs-default-0.17'));await home();
+ await page.goto(base+'/builder/get-started/');await page.getByRole('heading',{name:'Quick Start',exact:true}).waitFor();assert((await page.locator('.dsla-search-field').getAttribute('data-tags')).includes(`docs-default-${stableVersion}`));await home();
  });
  await check('search opens, returns results and closes with Escape',async()=>{await page.locator('.miden-search-trigger:not([disabled])').waitFor();await page.getByRole('button',{name:'Search documentation',exact:true}).click();const input=page.locator('.aa-DetachedContainer .aa-Input');await input.fill('account');await page.locator('.aa-ItemLink').first().waitFor();await page.keyboard.press('Escape');await page.locator('.aa-DetachedContainer').waitFor({state:'detached'});await page.waitForFunction(()=>document.querySelector('.miden-search-trigger')===document.activeElement);assert.equal(await page.getByRole('button',{name:'Search documentation',exact:true}).evaluate(el=>el===document.activeElement),true);});
  await home();await page.getByLabel('Setup documentation version').selectOption('stable');
- await check('desktop navbar menus and version selector',async()=>{const version=page.locator('.navbar__item.dropdown').filter({hasText:/0\.17/}).first();await version.locator('.navbar__link').hover();await version.locator('.dropdown__menu').waitFor({state:'visible'});await page.getByRole('heading',{name:'Build your first Miden application.'}).hover();await page.locator('.navbar__link').filter({hasText:/^Build$/}).click();await page.getByRole('heading',{name:'Build on Miden',exact:true}).waitFor();await home();});
+ await check('desktop navbar menus and version selector',async()=>{const version=page.locator('.navbar__item.dropdown').filter({hasText:stableVersion}).first();await version.locator('.navbar__link').hover();await version.locator('.dropdown__menu').waitFor({state:'visible'});await page.getByRole('heading',{name:'Build your first Miden application.'}).hover();await page.locator('.navbar__link').filter({hasText:/^Build$/}).click();await page.getByRole('heading',{name:'Build on Miden',exact:true}).waitFor();await home();});
  await home();await page.screenshot({path:evidence+'/desktop-light.png',fullPage:true});
  await check('theme switches without navigation',async()=>{for(let i=0;i<3 && await page.locator('html').getAttribute('data-theme')!=='dark';i++)await page.getByRole('button',{name:/Switch between dark and light mode/}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');assert.equal(await page.locator('main').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(11, 13, 16)');await page.screenshot({path:evidence+'/desktop-dark.png',fullPage:true});});
  for(const width of [320,390,768]){
