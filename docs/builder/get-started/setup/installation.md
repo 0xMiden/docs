@@ -1,16 +1,16 @@
 ---
 sidebar_position: 1
 title: Installation
-description: Get started with Miden development by installing Miden tools using the `midenup` toolchain.
+description: Set up a Rust host for MASM contracts, the Miden CLI or a TypeScript client.
 ---
 
-This guide walks you through installing the Miden development tools using the `midenup` toolchain manager.
+Choose the tools for your path. For the [MASM counter](../your-first-smart-contract/index.md), install Rust with rustup and go to [Rust Project](#rust-project). The host assembles and tests both contracts locally. Install the CLI for wallet commands and Node.js for the TypeScript examples.
 
 ## Prerequisites
 
 ### Install Rust
 
-Miden development requires Rust. Install it using rustup:
+The counter uses Rust for the native assembler, client and tests. Install rustup if you need it.
 
 ```bash title=">_ Terminal"
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
@@ -22,10 +22,11 @@ Reload your PATH environment variable:
 . "$HOME/.cargo/env"
 ```
 
-Verify the installation:
+Install and check the version pinned in the counter workspace.
 
 ```bash title=">_ Terminal"
-rustc --version
+rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+rustc +1.100.1 --version
 ```
 
 <details>
@@ -193,24 +194,28 @@ anything you need.
 
 ## Set Up a Project
 
-The Quick Start guides let you follow along in either Rust or TypeScript. Scaffold whichever language you prefer — the two tabs in every later code example map 1:1 to the files below.
+Choose Rust or TypeScript for the client examples. Use the Rust workspace to assemble the MASM contracts.
 
 ### Rust Project
 
-The [Rust compiler](../../migration/10-rust-sdk-compiler.md) and guest SDK use a separate toolchain. Use the [counter template](https://github.com/0xMiden/project-template/tree/190fbd12cfc0ef199362e23924274d1146909f1a) with a 0.19 client. The default bundle for compiler channel `0.17.0` can still generate a 0.17 client.
+Clone the [counter template](https://github.com/0xMiden/project-template/tree/992b19fac4ac0b27874e8dad2be6d0eb8eec5a69) and select the revision used in this guide. It includes the MASM account and note, the Rust host and the tests.
 
 ```bash title=">_ Terminal"
-midenup install 0.17.0
-mkdir project-template
-curl -fsSL https://codeload.github.com/0xMiden/project-template/tar.gz/190fbd12cfc0ef199362e23924274d1146909f1a | tar -xz -C project-template --strip-components=1
-miden +0.17.0 new --template-path ./project-template my-test-project
-cd my-test-project
+git clone https://github.com/0xMiden/project-template.git counter-project
+cd counter-project
+git switch --detach 992b19fac4ac0b27874e8dad2be6d0eb8eec5a69
 ```
 
-The workspace uses Rust 1.100.1 for `integration/`. Inside `contracts/`, `rust-toolchain.toml` selects `nightly-2026-09-01` for the 0.15.0 guest SDK. The project's `miden-toolchain.toml` selects compiler 0.11.0 for `miden build`.
+From `counter-project/`, check the host and assemble both packages.
 
-For each Rust program in the following pages, add a new binary under
-`integration/src/bin/` and run it with `cargo run --bin <name> --release`.
+```bash title=">_ Terminal"
+rustc --version
+cargo run --release --locked --bin assemble
+```
+
+Rustup selects Rust 1.100.1 from `rust-toolchain.toml`. The workspace lockfile pins the v0.19 client and the MASM assembler. The packages in `contracts/target/` come from the two `.masm` files. Continue to [Create Your Project](../your-first-smart-contract/create.md) to explore the code.
+
+For the other Rust examples, add binaries under `integration/src/bin/` and run `cargo run --bin <name> --release --locked` from the workspace. Keep a clean copy of the workspace for the counter if you change dependencies for another example.
 
 ### TypeScript Project
 

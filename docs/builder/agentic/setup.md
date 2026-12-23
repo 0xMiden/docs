@@ -1,7 +1,7 @@
 ---
 title: "Set up agentic-template"
 sidebar_label: "Set up agentic-template"
-description: "Prepare prerequisites, clone the official agentic-template workspace and its submodules, and install its pinned toolchain and dependencies."
+description: "Prepare prerequisites, clone the workspace with its MASM and frontend submodules, and install dependencies."
 ---
 
 # Set up agentic-template
@@ -12,15 +12,14 @@ Use the official full-stack workspace for this journey. Complete these steps bef
 
 | Tool | What to prepare |
 | --- | --- |
-| Git, Bash, curl | Needed to clone the workspace and run its installer |
+| Git, Bash, curl | Needed for the workspace and its installer |
 | Node.js and npm | Install Node.js 24 with npm before setup |
-| Rust/rustup | Use `1.100.1` for the host and `nightly-2026-09-01` with `rust-src` and `wasm32-wasip2` for the contracts. Keep both checked-in overrides |
-| midenup and `miden` | Setup can install midenup with `cargo install midenup` and install the contract channel `0.17.0` from `project-template` |
+| Rust/rustup | Host Rust `1.100.1`, selected by `project-template/rust-toolchain.toml`, builds the assembler, client and tests |
 | Yarn Classic 1 | Use `1.22.22`. Setup can install Yarn Classic through npm if missing |
 | Python 3.11+ | Install separately for the optional agent-tools context checker and the Python local-node runner |
 | Docker with Compose | Needed later for the disposable local-node check; it is not started by setup |
 
-See [Miden toolchain installation](../get-started/setup/installation.md) for toolchain setup. Keep the checked-in Rust override, Miden manifest, and lockfiles.
+See [Install Rust](../get-started/setup/installation.md#install-rust). Keep the host override, MASM manifests and lockfiles.
 
 ## Clone the workspace
 
@@ -34,7 +33,7 @@ cd agentic-template
 From the workspace root, select the revision for this guide and initialize its submodules. For an existing clone, start here.
 
 ```bash
-git switch --detach a95753e1724528209078c6b634d9af6355f56ecf
+git switch --detach b65cd2f65995d7483a0847328a4e83d824591555
 git submodule update --init --recursive
 ```
 
@@ -54,12 +53,12 @@ Then run it from the workspace root:
 bash setup.sh
 ```
 
-Setup can install missing Rust, midenup, and Yarn; it downloads the pinned Miden channel, runs the locked frontend dependency install, explicitly syncs SDK skills, and pre-builds both contracts. It needs network access and writes toolchains, dependencies, context files, and build outputs. It does not install Node or Python for you. Yarn 2+ or an incompatible existing midenup requires a separate fix before retrying.
+Setup can install Rust and Yarn Classic if missing. It checks the host version, installs frontend dependencies with the frozen lockfile, explicitly syncs SDK skills and assembles both MASM packages with `cargo run --release --locked --bin assemble`. Install Node and Python separately. Setup needs network access for uncached dependencies.
 
 Wait for `setup.sh: complete`. Only then continue to [Check your setup](templates.md), where `doctor`, installed-tool checks, and package-context checks belong. A successful install or skill sync alone does not establish that your agent discovered the guides or that app tests passed.
 
 ## Other starting points (optional)
 
-The default journey uses agentic-template. If you only need one part of the stack, [project-template](https://github.com/0xMiden/project-template) provides the Rust contract project, and [frontend-template](https://github.com/0xMiden/frontend-template) provides the browser app. Follow their own setup instructions; the root journey helpers in this guide belong to agentic-template.
+If you only need one part of the stack, use [project-template](https://github.com/0xMiden/project-template/tree/992b19fac4ac0b27874e8dad2be6d0eb8eec5a69) for the MASM contracts and Rust host or [frontend-template](https://github.com/0xMiden/frontend-template/tree/b7853f8a2f0d7b0807d339fa00757c8e14610c1f) for the browser app. Follow the setup instructions in that repository. The journey scripts in this guide belong to agentic-template.
 
 For an existing app, [add selected agent skills](tools.md) without replacing its source or project instructions.

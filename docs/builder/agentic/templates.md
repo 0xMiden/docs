@@ -6,7 +6,7 @@ description: "After agentic-template setup, verify source pins, installed tools,
 
 # Check your setup
 
-Complete [Set up agentic-template](setup.md) first, including the submodules and installer. The checks below assume that workspace and its dependencies exist. Run commands from its root unless a different directory is shown.
+Complete [Set up agentic-template](setup.md) first, including the two subprojects and installer. The checks below assume that workspace and its dependencies exist. Run commands from its root unless a different directory is shown.
 
 ## Check the release
 
@@ -14,26 +14,26 @@ After setup completes, run from the agentic-template root. Keep the checked-in l
 
 ```bash
 bash scripts/journey.sh doctor
-git rev-parse HEAD
-git submodule status --recursive
+git -C project-template rev-parse HEAD
+git -C frontend-template rev-parse HEAD
 (cd project-template && rustc --version)
-(cd project-template && midenup show active-toolchain)
+(cd project-template && cargo tree --locked -p miden-assembly --depth 0)
 (cd frontend-template && node --version)
 (cd frontend-template && yarn --version)
 python3 --version
 ```
 
-The v0.19 template uses a separate toolchain for the contracts. Check each layer against its own version.
+The Rust host assembles both MASM projects. Check each layer against its own version.
 
 | Layer | Version |
 | --- | --- |
-| Miden channel / compiler / guest Rust SDK | `0.17.0` / `0.11.0` / `0.15.0` |
+| MASM assembler / package format | `miden-assembly 0.36.7` / 7 |
 | Protocol / Rust client and store / VM | `0.19.0` / `0.19.1` / `0.36.7` |
 | Disposable local-node components | `0.18.4`, digest-pinned |
 | Web SDK, React, adapters and tooling | `0.19.1` |
-| Host / contract Rust toolchains | `1.100.1` / `nightly-2026-09-01` |
+| Host Rust | `1.100.1` |
 
-The project submodule is pinned to `190fbd12cfc0ef199362e23924274d1146909f1a`; the frontend is pinned to `ea5778e7b3593096d3e4c9e10571211d025287bd`. Compare your checkout before using this workflow.
+The workspace pins `project-template` to `992b19fac4ac0b27874e8dad2be6d0eb8eec5a69` and `frontend-template` to `b7853f8a2f0d7b0807d339fa00757c8e14610c1f`. If either commit differs, check your [workspace revision and submodules](setup.md#clone-the-workspace) before continuing.
 
 If you are upgrading an existing project, follow the [migration guide](../migration/index.md) and [test your compiled packages](../migration/10-rust-sdk-compiler.md) before syncing with public Testnet.
 
@@ -47,7 +47,7 @@ Open the agent at the agentic-template root. Read the root `CLAUDE.md` and READM
 | Claude Code | `CLAUDE.md`, plus imported or directly referenced package guides | `.claude/skills/` |
 | Cursor | Project instructions and selected skill files | `.cursor/skills/` |
 
-Ask the agent to name the files it read and explain the release tuple. File presence alone does not establish discovery. Claude hooks and slash commands are agent-specific; run build and test stages explicitly when your agent does not execute them.
+Ask the agent to trace the two MASM files and their manifests through `integration/src/packages.rs` to `integration/tests/counter_test.rs`. Use the project’s MockChain and local-node guides. The Rust guest guides cover older contracts. File presence alone does not establish discovery. Claude hooks and slash commands are agent-specific; run build and test stages explicitly when your agent does not execute them.
 
 ## Reuse installed SDK guidance
 
@@ -73,23 +73,20 @@ For a file-based context check of this template, use Python 3.11+ and the [v0.19
 git clone https://github.com/0xMiden/agent-tools.git ../agent-tools
 ```
 
-Select the matching checker revision, then check the installed template subprojects:
+Select the matching checker revision and check the installed frontend.
 
 ```bash
 git -C ../agent-tools switch --detach b746c50e25bb027bc78ab7510e2a9bc2c15b44a9
-python3 ../agent-tools/scripts/agent_tools.py check-consumer \
-  --project project-template --profile rust \
-  --docs-version 0.19 --docs-channel stable
 python3 ../agent-tools/scripts/agent_tools.py check-consumer \
   --project frontend-template --profile web --agent codex \
   --docs-version 0.19 --docs-channel stable
 ```
 
-The Rust check reads `Cargo.lock` and `miden-toolchain.toml`. The Web check requires the installed dependencies from setup and compares exact declarations, resolved npm v2/v3 or Yarn v1 locks, guides/skills, copied skills, root guide pointers, and the `prepare` declaration. It expects version `0.19.1` of the core SDK, React package, Vite plugin, and initializer.
+This checker’s Rust profile requires the previous contract toolchain manifest. For the MASM project, check the host lockfile and both manifests, then run the [contracts stage](first-app.md#build-and-test-the-contracts). The Web check requires the installed dependencies from setup and compares exact declarations, resolved npm v2/v3 or Yarn v1 locks, guides/skills, copied skills, root guide pointers, and the `prepare` declaration. It expects version `0.19.1` of the core SDK, React package, Vite plugin, and initializer.
 
 Use `--agent claude` or `--agent cursor` for those environments. Claude needs either an `@AGENTS.md` import or the package-guide pointers directly in `CLAUDE.md`. For the pinned template, `stable` describes the v0.19 release context. A `pending` docs status means the checker verified the project files only. Current/Next remains unstable.
 
-Its JSON deliberately leaves live docs, compiler execution, and hook execution unverified. A passing file check is not evidence that an agent loaded instructions or a hook ran. Installing the extra agent-tools skill bundle is optional and is not required to run this checker.
+Its JSON deliberately leaves live docs, assembly, and hook execution unverified. A passing file check is not evidence that an agent loaded instructions or a hook ran. Installing the extra agent-tools skill bundle is optional and is not required to run this checker.
 
 ## Repair missing frontend pointers
 

@@ -1,71 +1,39 @@
 ---
 sidebar_position: 1
 title: Your First Smart Contract
-description: Learn to build, test, and deploy smart contracts on Miden using Rust.
+description: Build a counter and an increment note in Miden Assembly, then deploy and test them with a native Rust client.
 ---
 
 # Your First Smart Contract
 
-Welcome to the **Your First Smart Contract** guide! This tutorial will walk you through building, testing, and deploying your first Miden smart contract using Rust.
+A wallet publishes a note. A counter account consumes it. When the transaction commits, the counter reads `1`. In this guide you'll write the two programs that make this happen and check what changes on the chain.
 
 ## What You'll Learn
 
-By the end of this tutorial, you will have:
-
-- **Set up a Miden project** with the proper workspace structure
-- **Written and understood** a counter smart contract and increment note
-- **Deployed your contract** to a local Miden network using integration scripts
-- **Mastered the fundamentals** of Miden's account-based smart contract model
-
-This guide focuses on practical, hands-on learning. You'll work with real code and deploy to a live network, giving you everything needed to start building on Miden.
+- Define a named storage map and expose two account procedures in Miden Assembly (MASM).
+- Call those procedures from a note and verify the result before the transaction can succeed.
+- Assemble both packages from source and load them in a Rust client.
+- Fund the accounts, publish the note, wait for both transactions to commit and read the updated count.
+- Test two increments on MockChain and see what happens when the wrong account tries to consume the note.
 
 ## What We'll Build
 
-You'll create a **counter contract system** consisting of:
+The **counter component** stores one field element under a fixed key. Its `get_count` procedure reads the value. Its `increment_count` procedure adds one, writes the result and returns it.
 
-- **Counter Account**: A smart contract that stores and manages a counter value in its storage
-- **Increment Note**: A note script that increments the counter when executed
-- **Integration Scripts**: Deployment and interaction scripts for managing the contract lifecycle
+The **increment note** runs when an account consumes it. It reads the count, calls the increment procedure and checks the final state. A wallet without the counter procedures cannot execute those calls.
 
-The counter example is designed to teach core Miden concepts through a simple, understandable use case that you can extend for your own projects.
+The **Rust host** assembles the two MASM programs and runs the client and tests. The React example uses the same packages, slot and key.
 
 ## Prerequisites
 
-Before starting this guide, ensure you have completed the [Installation](../setup/installation) tutorial and have:
+Follow [Installation](../setup/installation.md#rust-project) for Rust 1.100.1 and the MASM counter template. You can assemble and test the contracts without a running node. The deployment chapter uses a [local network with a funding service](../../tools/clients/local-node-testing.md#start-a-local-node). You can run the tests first if you are working offline with cached dependencies.
 
-- **Rust toolchain** installed and configured
-- **midenup toolchain** installed with Miden CLI tools
-
-:::tip Prerequisites Required
-You need those development tools installed for this guide. If you haven't set up your environment yet, please complete the [installation](../setup/installation) guide first.
-:::
-
-## No Prior Experience Required
-
-This tutorial is designed for developers new to Miden. You don't need prior experience with:
-
-- Miden's account model or note-based transactions
-- Smart contract development on Miden
-- The specifics of Rust development for blockchain
-
-We'll explain these concepts as we encounter them in the tutorial.
-
-## Getting Help
-
-If you get stuck during this tutorial:
-
-- Check the rest of the Miden Docs for detailed technical references
-- Join the [Build On Miden](https://t.me/BuildOnMiden) Telegram community for support
-- Review the code examples in your project's `contracts` and `integration/` folder
+You don't need prior MASM experience. If accounts or notes are new to you, start with [Accounts](../accounts.md) and [Notes and Transactions](../notes.md).
 
 ## Guide Structure
 
-This tutorial is divided into focused sections:
+1. [Create Your Project](./create.md) and trace the storage layout, stack and package dependencies.
+2. [Deploy Your Contract](./deploy.md) and read the result after publication and consumption.
+3. [Test Your Contract](./test.md) and check the committed state after each block.
 
-1. **[Create Your Project](./create)** - Set up your workspace and understand the counter contract code
-2. **[Deploy Your Contract](./deploy)** - Learn the integration folder and deploy to the local network
-3. **[Test Your Contract](./test)** - Learn how to effectively test your contracts
-
-Each section builds on the previous one, so we recommend following them in order.
-
-Ready to build your first Miden smart contract? Let's get started!
+For help, compare your files with the examples under `contracts/` and `integration/` or ask in [Build On Miden](https://t.me/BuildOnMiden).

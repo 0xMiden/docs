@@ -1,31 +1,31 @@
 ---
 title: "Agentic"
 sidebar_label: "Agentic"
-description: "Build a Miden app with agentic-template: clone the workspace, set it up, check agent context, then build and verify the counter."
+description: "Build a Miden app with agentic-template: prepare the workspace, set it up, check agent context, then build and verify the counter."
 pagination_prev: null
 ---
 
 # Agentic
 
-Start with [agentic-template](https://github.com/0xMiden/agentic-template), the default full-stack workspace for building Miden apps with a coding agent. Clone its pinned Rust and React subprojects, complete setup, check the installed context, then build and test the counter.
+Start with [agentic-template](https://github.com/0xMiden/agentic-template), the default full-stack workspace for building Miden apps with a coding agent. The counter and its increment note run in MASM. A Rust host assembles and tests the packages, and the React app reads the same public account and publishes notes.
 
 ## Before you start
 
-You need Git, Bash, curl, and Node.js 24 with npm. The journey also uses Rust/rustup, a compatible midenup, Yarn Classic 1, and Python 3.11+. Review the [prerequisites and installer behavior](setup.md#prerequisites) first. Docker with Compose is needed for the real local-node stage.
+You need Git, Bash, curl, and Node.js 24 with npm. The journey also uses Rust/rustup, Yarn Classic 1, and Python 3.11+. Review the [prerequisites and installer behavior](setup.md#prerequisites) first. Docker with Compose is needed for the real local-node stage.
 
 ## Start here
 
-Follow these steps in order. The first page includes the recursive clone and working-directory commands before any project checks.
+Follow these steps in order. The first page includes the source prerequisites and working-directory commands before any project checks.
 
 <CardGrid cols={2}>
-  <Card title="Set up agentic-template" href="./setup" eyebrow="Step 1 · Clone and install">
-    Clone the official workspace with its submodules, review prerequisites, and run setup.
+  <Card title="Set up agentic-template" href="./setup" eyebrow="Step 1 · Prepare and install">
+    Prepare the matching workspace and subprojects, review prerequisites, and run setup.
   </Card>
   <Card title="Check your setup" href="./templates" eyebrow="Step 2 · Context and versions">
     Check the installed toolchain, source pins, package guides, and the instructions your agent reads.
   </Card>
   <Card title="Build your first app" href="./first-app" eyebrow="Step 3 · Counter walkthrough">
-    Build the Rust counter, test it with MockChain, and validate it on a disposable local node.
+    Build the MASM counter, test it with MockChain, and validate it on a disposable local node.
   </Card>
   <Card title="Verify your app" href="./verify" eyebrow="Step 4 · Evidence">
     Record the contract, local-node, frontend, and browser results before moving to a network.
@@ -60,6 +60,6 @@ Follow these steps in order. The first page includes the recursive clone and wor
   </Card>
 </CardGrid>
 
-Smaller Rust-only and frontend-only templates are [optional starting points](setup.md#other-starting-points-optional). You can follow the default journey without choosing between them or installing extra agent skills.
+Separate counter and frontend templates are [optional starting points](setup.md#other-starting-points-optional). You can follow the default journey without choosing between them or installing extra agent skills.
 
-The Rust counter is a local/testnet development path. For mainnet contract authoring, follow the [Smart Contracts guidance](../smart-contracts/index.md).
+The public NoAuth counter is a local and Testnet demo. Anyone can act on it. Use only test assets. For mainnet contract authoring, follow the [Smart Contracts guidance](../smart-contracts/index.md).
