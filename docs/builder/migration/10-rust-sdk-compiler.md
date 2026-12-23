@@ -12,7 +12,7 @@ In the crate that runs integration tests, update [the client and protocol depend
 
 Keep the contract's `miden` dependency and compiler pins separate. The published [`cargo-miden` and `midenc` v0.11.0](https://github.com/0xMiden/compiler/blob/v0.11.0/Cargo.toml) use the [`miden` guest SDK v0.15.0](https://github.com/0xMiden/compiler/releases/tag/sdk/v0.15.0), VM 0.35.0 and protocol 0.17.0. If you use that release, keep its [guest toolchain](https://github.com/0xMiden/compiler/blob/v0.11.0/rust-toolchain.toml) (`nightly-2026-09-01`) separate from the Rust 1.100.1 toolchain used to build the client.
 
-If you use midenup, keep channel `0.17.0` in the contract's `miden-toolchain.toml` for this compiler. It supplies both `cargo-miden` and `midenc`. [Channel 0.18.0](https://0xmiden.github.io/midenup/v3/manifest.json) omits them.
+If you use midenup, keep channel `0.17.0` in the contract's `miden-toolchain.toml` for this compiler. It supplies both `cargo-miden` and `midenc`. [Channels 0.18.0 and 0.19.0](https://0xmiden.github.io/midenup/v3/manifest.json) omit them.
 
 ## Check the package your application loads
 

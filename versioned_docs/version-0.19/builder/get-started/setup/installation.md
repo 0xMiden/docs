@@ -122,32 +122,30 @@ which miden
 
 **Install Miden Toolchain**
 
-Use the `testnet` alias to follow the public network. Check which client the toolchain supplies before connecting.
+Use the `testnet` alias to follow the public network.
 
 ```bash title=">_ Terminal"
 midenup install testnet
-midenup override testnet
-miden +testnet client --version
 ```
 
 ### Verify Installation
 
-If the toolchain selects a 0.18 client, [install the standalone client](../../migration/01-imports-dependencies.md#check-the-testnet-cli) and verify it below. If `miden +testnet client --version` already reports 0.19, use `miden +testnet client` wherever the examples call `miden-client`.
-
 ```bash title=">_ Terminal"
-miden-client --version
+miden +testnet client --version
 ```
 
 <details>
 <summary>Expected output</summary>
 
 ```text
-miden-client 0.19.1
+miden-client 0.19.0
 ```
 
 </details>
 
-For the Quick Start, [start a local network](../../tools/clients/local-node-testing.md#start-a-local-node) with Docker Compose 2.34.0 or newer. It supplies the test tokens used in the examples. To connect to public Testnet instead, use a [separate client directory](../../tools/network.md#set-up-testnet-explicitly).
+If you see a 0.18 client, [update the Testnet toolchain](../../migration/01-imports-dependencies.md#check-the-testnet-cli).
+
+`+testnet` selects the toolchain. The client's `--network` option selects the network to connect to. For the Quick Start, [start a local network](../../tools/clients/local-node-testing.md#start-a-local-node) with Docker Compose 2.34.0 or newer. It supplies the test tokens used in the examples. To connect to public Testnet instead, use a [separate client directory](../../tools/network.md#set-up-testnet-explicitly).
 
 ### Troubleshooting
 
@@ -159,7 +157,7 @@ Ensure `$CARGO_HOME/bin` (typically `~/.cargo/bin/`) is in your PATH. This shoul
 echo $PATH | tr ':' '\n' | grep cargo
 ```
 
-**"config error: missing field" when running `miden-client` commands**
+**"config error: missing field" when running client commands**
 
 If a previous `miden-client.toml` is incompatible with the current client, move
 only that file aside and re-initialize the same scope and network. The CLI loads
@@ -173,7 +171,7 @@ backup rather than overwriting it:
 
 ```bash title=">_ Terminal"
 mv -i .miden/miden-client.toml .miden/miden-client.toml.previous
-miden-client init --local --network <NETWORK>
+miden +testnet client init --local --network <NETWORK>
 ```
 
 For a global configuration, move the corresponding global
@@ -186,7 +184,7 @@ network usable on another. If the v0.18 client reports `unexpected end of file`
 when opening a v0.17 SQLite store, check the [cached RPC limits](versioned_docs/version-0.18/builder/migration/07-client-changes.md#quick-fix-for-the-sqlite-store)
 on a backup copy. The repair applies only to the old 16-byte entry.
 
-Do not use `miden-client clear-config` for migration or configuration switching.
+Do not use `miden +testnet client clear-config` for migration or configuration switching.
 It recursively removes the entire local `.miden/` directory, including the
 store and private keys; when no local `.miden/` directory exists, it falls back
 to removing the global directory. Its confirmation prompt does not enumerate
