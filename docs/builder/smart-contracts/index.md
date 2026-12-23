@@ -12,7 +12,7 @@ This section covers the developer-facing paths for building smart contracts on M
 Miden mainnet supports smart contracts authored in **Miden Assembly (MASM)** today. The Rust SDK is in active development and will become the default authoring path once it ships v1. For production deployments now, see [MASM Smart Contracts](./masm/).
 :::
 
-If you're new to Miden, the hands-on [Miden Bank Tutorial](../tutorials/miden-bank/) walks through the full lifecycle using the Rust SDK; the concepts (accounts, notes, transactions, components) translate directly to MASM.
+If you're new to Miden, the [Miden Bank Tutorial](../tutorials/miden-bank/) walks you through writing a bank account, two note scripts and a transaction script in MASM. You'll test them in Rust with MockChain.
 
 ## Sections
 
