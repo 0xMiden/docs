@@ -100,6 +100,40 @@ The `call` enters the consuming account's `set_value` procedure with its require
 
 Note storage is fixed when the note is created and bound into its recipient commitment. Consumption-time note arguments are a separate input. The runner passes them through `extend_note_args`; this script discards that word and reads only committed storage. The [custom-note Rust client tutorial](../../tutorials/recipes/rust/custom_note_how_to.md) demonstrates a script that also uses note arguments.
 
+### Reading a note-args preimage: order matters
+
+A common pattern is to pass a commitment as the note argument and supply its preimage through the advice map, so the script can prove the consumer knows data that was never committed onchain. In that case, pipe the preimage **before** loading note storage:
+
+```masm
+use miden::core::mem
+use miden::protocol::active_note
+
+const STORAGE_PTR = 0
+const PREIMAGE_PTR = 1000
+const PREIMAGE_NUM_WORDS = 2
+
+@note_script
+pub proc main
+    # => [NOTE_ARGS_COMMITMENT]
+    # FIRST: look up and pipe the args preimage. pipe_preimage_to_memory
+    # re-hashes it and fails unless it matches the commitment.
+    dupw
+    adv.push_mapval
+    push.PREIMAGE_PTR
+    push.PREIMAGE_NUM_WORDS
+    exec.mem::pipe_preimage_to_memory
+    drop
+    # => [NOTE_ARGS_COMMITMENT]
+
+    # THEN load committed note storage.
+    push.12 push.STORAGE_PTR exec.active_note::get_bounded_storage
+    # => [num_storage_items, NOTE_ARGS_COMMITMENT]
+    # ...validate storage and continue
+end
+```
+
+Loading note storage first consumes advice inputs, and a later `adv.push_mapval` for your own entry then fails with an "advice stack read failed" error — even though the entry is present in the advice map. The failure looks like a missing entry, which makes it hard to debug. Note that this ordering also means every consumption must supply a preimage for the args commitment; paths that do not need the secret (such as a sender refund) can supply an arbitrary dummy preimage and ignore it.
+
 ## 3. Compile the script and construct a note
 
 The runner first installs the Settings component with `Auth::basic_ecdsa()`. This provides a real signature-based authentication component and a deterministic test authenticator. It then compiles the note with the component package dynamically linked. Dynamic linking resolves `settings::set_value` to the component's procedure root, which the consuming account must expose:
