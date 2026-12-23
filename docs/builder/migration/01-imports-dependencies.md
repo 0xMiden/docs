@@ -8,7 +8,7 @@ description: "Choose compatible Rust and Web packages, check the Testnet CLI and
 
 | Component | v0.18 application | v0.19 target |
 | --- | --- | --- |
-| [Rust client, CLI, SQLite store and client proto](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | 0.18.2 | 0.19.1 |
+| [Rust client, standalone CLI, SQLite store and client proto](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | 0.18.2 | 0.19.1 |
 | [Web SDK, React SDK and wallet adapters](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1) | 0.18.2 | 0.19.1 |
 | [Protocol, standards and transaction crates](https://github.com/0xMiden/protocol/releases/tag/v0.19.0) | 0.18.0 | 0.19.0 |
 | [Node, validator and `miden-node-proto-build`](https://github.com/0xMiden/node/releases/tag/v0.18.4) | 0.18.3 | 0.18.4 |
@@ -27,9 +27,16 @@ If you build the Web SDK from source, use its [pinned toolchain](https://github.
 
 ## Check the Testnet CLI
 
-If you use midenup, check `miden client --version`. To check the `testnet` toolchain specifically, use `miden +testnet client --version`. The [manifest](https://0xmiden.github.io/midenup/v3/manifest.json) lists the client for each channel. While `testnet` selects channel 0.18.0, the command prints `miden-client 0.18.2`. This client cannot sync past the quorum change.
+With [midenup 1.3.0 or later](../get-started/setup/installation.md#install-miden-cli), update your existing Testnet installation before [the first sync](./07-client-changes.md#verify-the-upgrade).
 
-If your toolchain still supplies a v0.18 client, download the [standalone v0.19.1 CLI](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) for your platform. Name it `miden-client`, make it executable and put it on your path. Check that `miden-client --version` prints `miden-client 0.19.1`. Use that binary for [the first sync](./07-client-changes.md#verify-the-upgrade). The command `miden client` still runs the client selected by midenup.
+```bash
+midenup update testnet
+miden +testnet client --version
+```
+
+The [Testnet channel](https://0xmiden.github.io/midenup/v3/manifest.json) ships `miden-client 0.19.0`, which can sync past the quorum change. The standalone `miden-client` binary on your PATH has its own version.
+
+If the update reports that a previously requested component is unavailable, run `midenup install testnet` to install the default profile, then check the client version again. Include `--component node` if you need the local node.
 
 ## Run a local network
 

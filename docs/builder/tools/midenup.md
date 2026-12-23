@@ -2,12 +2,12 @@
 title: midenup
 sidebar_label: Midenup
 sidebar_position: 2
-description: "The Miden toolchain installer — bootstrap, pin, and switch between Miden VM, compiler, client, and package toolchains from a single `miden` entry point."
+description: "Install and switch between Miden toolchains and run the VM, client, and source verifier with the `miden` command."
 ---
 
 # midenup
 
-`midenup` is the Miden toolchain installer. One install gives you a unified `miden` command that delegates to the Miden VM, compiler (`midenc` + `cargo-miden`), client, formatter, local package registry, and protocol packages — all versioned together as a single release channel.
+`midenup` is the Miden toolchain installer. The `miden` command runs tools from the selected channel. Each channel defines which components are available and which versions it installs.
 
 <CardGrid cols={2}>
   <Card title="midenup on GitHub ↗" href="https://github.com/0xMiden/midenup" eyebrow="Source · Installer">
@@ -19,6 +19,8 @@ description: "The Miden toolchain installer — bootstrap, pin, and switch betwe
 </CardGrid>
 
 ## Install
+
+Use midenup 1.3.0 or later for the current channel manifest.
 
 ```bash title=">_ Install midenup"
 cargo install midenup && midenup init
@@ -36,8 +38,8 @@ Run `miden --version`. If you see "command not found," add `$CARGO_HOME/bin` (de
   <Card title="Miden VM" eyebrow="Execution">
     The MASM interpreter, prover, and verifier. Used by every Miden program.
   </Card>
-  <Card title="Compiler" eyebrow="Rust → MASM">
-    `midenc` and `cargo-miden` — the Rust frontend that compiles `#[miden]` code to MASM.
+  <Card title="Miden Verify" eyebrow="Source verification">
+    `miden-verify` checks the MASM source of a public account or note.
   </Card>
   <Card title="Miden client" eyebrow="SDK + CLI">
     `miden-client` — accounts, transactions, notes, proving.
@@ -58,11 +60,12 @@ Run `miden --version`. If you see "command not found," add `$CARGO_HOME/bin` (de
 ### Install a channel
 
 ```bash
-midenup install testnet       # follows the release named by the testnet manifest
-midenup install 0.17.0        # install the Rust contract compiler
+midenup install testnet
+miden +testnet client --version
+miden +testnet verify --version
 ```
 
-Check the [network requirements](./network.md#network-availability) before using a channel alias. Check `miden +testnet client --version` before syncing. The alias can still supply an [older client](../migration/01-imports-dependencies.md#check-the-testnet-cli). For `miden new` and `miden build`, follow the [Rust project setup](../get-started/setup/installation.md#rust-project).
+The `testnet` alias follows [public Testnet](./network.md#network-availability). Channel `0.19.0` includes `miden-client 0.19.0` and `miden-verify 0.9.0` by default.
 
 ### Switch the active toolchain
 
@@ -84,16 +87,16 @@ midenup update testnet        # follow updates to the testnet toolchain
 
 ### Run a local node
 
-Use Docker with Compose v2.34.0 or newer. These commands run the node selected by the `testnet` channel. If it supplies node 0.18.3, [start node 0.18.4 directly](./clients/local-node-testing.md#start-a-local-node) for protocol 0.19.
+Use Docker with Compose v2.34.0 or newer. The optional `node` component in channel `0.19.0` starts a local network with node 0.18.4 and protocol 0.19.0.
 
 ```bash
 midenup install testnet --component node
 miden +testnet node up
 miden +testnet node logs
-miden +testnet node down
 ```
 
-`up` starts the network in the background. `down` stops it and keeps its volumes.
+Docker Compose may ask you to review the stack's configuration. `up` starts the network in the background. Press Ctrl+C to stop following the logs.
+When you're finished, run `miden +testnet node down` to stop the network and keep its volumes.
 For instructions to build the node from source, export accounts, and configure
 clients, see [Local node testing](./clients/local-node-testing.md).
 
@@ -111,16 +114,15 @@ Removing toolchain directories manually corrupts the `midenup` environment. Use 
 
 ## The `miden` entry point
 
-`miden` delegates to the right component based on the subcommand. Common aliases:
+`miden` delegates each command to a component in the active toolchain.
 
 | `miden` command | Delegates to | What it does |
 | --- | --- | --- |
-| `miden new` | `cargo miden new` | Create a new Miden Rust project |
-| `miden build` | `midenc` | Build the current Miden project |
 | `miden new-wallet` | `miden-client new-wallet` | Create a local wallet account |
 | `miden account` | `miden-client account` | Inspect and manage local accounts |
 | `miden client mint` | `miden-client mint` | Mint your own asset from a faucet account you control |
 | `miden mint` | `miden-faucet-client mint` | Request native test tokens from the public faucet |
+| `miden +testnet verify` | `miden-verify` | Verify MASM source for a public account or note |
 | `miden call` | `miden-client call` | Call a local account procedure |
 | `miden exec` | `miden-client exec` | Execute a compiled script without submitting a transaction |
 | `miden transfer` | `miden-client transfer` | Transfer assets to another account |

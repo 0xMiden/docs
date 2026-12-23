@@ -109,13 +109,13 @@ docker run --rm \
   cp /data/usdcx/distributor.genesis.mac /out/distributor.genesis.mac
 ```
 
-Then configure the CLI for localhost and import the account:
+Then use the [Testnet toolchain](../../get-started/setup/installation.md#install-miden-cli) to configure the client for localhost and import the account:
 
 ```bash
-miden-client init --local --network localhost
-miden-client import distributor.genesis.mac
-miden-client sync
-miden-client account
+miden +testnet client init --local --network localhost
+miden +testnet client import distributor.genesis.mac
+miden +testnet client sync
+miden +testnet client account
 ```
 
 If you created a custom genesis config with more wallets or faucets, import each generated `.mac` file that your test needs.
@@ -153,7 +153,7 @@ For the source build, run this from the `miden-node` directory:
 docker compose --profile note-transport up -d
 ```
 
-Then pass its browser-facing gRPC-Web URL. For a native client, pass `--note-transport-endpoint http://localhost:57292` to `miden-client init`.
+Then pass its browser-facing gRPC-Web URL. For a native client, pass `--note-transport-endpoint http://localhost:57292` to `miden +testnet client init`.
 
 ```typescript
 const client = await MidenClient.create({
@@ -227,14 +227,14 @@ For a source build, run `make local-network-logs` from the `miden-node` director
 Then sync the client and inspect local transaction state:
 
 ```bash
-miden-client sync
-miden-client tx
+miden +testnet client sync
+miden +testnet client tx
 ```
 
 For network notes, query the node for the note processing status:
 
 ```bash
-miden-client network-note-status <NOTE_ID>
+miden +testnet client network-note-status <NOTE_ID>
 ```
 
 The status output includes the processing state, attempt count, latest error, and last attempt block when the node has those details.

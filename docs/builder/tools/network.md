@@ -39,14 +39,14 @@ The Rust and Web SDKs define a Mainnet RPC preset (`https://rpc.mainnet.miden.io
 
 ## Set up Testnet explicitly
 
-[Check the Testnet CLI](../migration/01-imports-dependencies.md#check-the-testnet-cli). The commands below use the standalone client. In a fresh directory, create a local client configuration rather than reusing a global store:
+[Install the Testnet toolchain](../get-started/setup/installation.md#install-miden-cli). In a fresh directory, create a local client configuration rather than reusing a global store:
 
 ```bash
 mkdir miden-testnet
 cd miden-testnet
-miden-client init --local --network testnet \
+miden +testnet client init --local --network testnet \
   --note-transport-endpoint https://transport.testnet.miden.io
-miden-client sync
+miden +testnet client sync
 ```
 
 The CLI writes `.miden/miden-client.toml`, a local SQLite store, and keystore. Inspect the RPC, transport, store paths, and proving settings before creating or funding an account. Proving defaults to local; add `--remote-prover-endpoint https://tx-prover.testnet.miden.io` to initialization if you intentionally choose remote proving.

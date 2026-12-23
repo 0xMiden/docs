@@ -35,7 +35,7 @@ For a local React wallet, `MidenConfig.storeName` selects the database and scope
 
 ## Verify the upgrade
 
-With the [standalone CLI](./01-imports-dependencies.md#check-the-testnet-cli), run `miden-client sync` from the directory containing the local `.miden` copy. Look for `State synced to block` followed by the height. Use `miden-client account` and `miden-client notes` to inspect the store.
+After [updating the Testnet CLI](./01-imports-dependencies.md#check-the-testnet-cli), run `miden +testnet client sync` from the directory containing the local `.miden` copy. Look for `State synced to block` followed by the height. Use `miden +testnet client account` and `miden +testnet client notes` to inspect the store.
 
 In an application, you can sync the chain separately from note transport to isolate delivery problems.
 
