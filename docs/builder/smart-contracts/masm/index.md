@@ -38,7 +38,7 @@ Follow the guides below to build, test, and debug MASM contracts. The examples u
 
 <DocCardList />
 
-For Rust client orchestration and network submission of a MASM account, see [Deploying a Counter Contract](../../tutorials/recipes/rust/counter_contract_tutorial.md). The [Miden Bank tutorial](../../tutorials/miden-bank/) covers the broader transaction lifecycle with Rust guest contracts.
+For Rust client orchestration and network submission of a MASM account, see [Deploying a Counter Contract](../../tutorials/recipes/rust/counter_contract_tutorial.md). The [Miden Bank tutorial](../../tutorials/miden-bank/) shows how four MASM contracts work together, with Rust handling assembly and testing.
 
 ## See also
 

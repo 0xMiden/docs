@@ -181,4 +181,4 @@ Wallet, contract, and faucet behavior comes from the components and configuratio
 | [Types](./types) | Felt, Word, Asset — the VM's native types |
 | [Patterns](./patterns) | Access control, rate limiting, fixed spending allowances, anti-patterns |
 
-Ready to start building? The [Miden Bank Tutorial](../tutorials/miden-bank/) is a hands-on walkthrough (currently written against the Rust SDK; the concepts translate to MASM).
+Ready to start building? Follow the [Miden Bank Tutorial](../tutorials/miden-bank/) to implement deposits and withdrawals in MASM and test them on MockChain.

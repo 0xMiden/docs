@@ -6,13 +6,13 @@ pagination_prev: null
 
 # Tutorials
 
-Hands-on walkthroughs for building on Miden. The [miden-tutorials](https://github.com/0xMiden/miden-tutorials) repo contains Rust and TypeScript recipes and Rust contract tutorials with MockChain tests. Each guide states the environment and prerequisites needed to run its examples.
+Hands-on walkthroughs for building on Miden. The [tutorials](https://github.com/0xMiden/tutorials) repo contains Rust and TypeScript recipes and the Miden Bank MASM example with MockChain tests. Each guide states the environment and prerequisites needed to run its examples.
 
 ## Pick a path
 
 <CardGrid cols={3}>
-  <Card title="Miden Bank" href="./miden-bank/" eyebrow="Walkthrough · Rust">
-    A 9-part curriculum — build a complete banking application covering components, storage, note scripts, cross-component calls, and output notes.
+  <Card title="Miden Bank" href="./miden-bank/" eyebrow="Walkthrough · MASM">
+    Write a bank in Miden Assembly. Test deposits, refusals and P2ID withdrawals locally in nine parts.
   </Card>
   <Card title="Recipes" href="./recipes/rust/" eyebrow="Cookbook · Rust & Web">
     Standalone how-to's for specific tasks: counter contract, create/deploy, foreign procedure invocation, React wallet, and more.
@@ -41,6 +41,6 @@ Hands-on walkthroughs for building on Miden. The [miden-tutorials](https://githu
 
 ## Prerequisites
 
-- [Install the Miden toolchain](../get-started/setup/installation) with `midenup`.
+- For Miden Bank, use Rust 1.100.1 and Cargo. Other guides may require the [Miden toolchain](../get-started/setup/installation).
 - Basic familiarity with Rust (or TypeScript for the client examples).
 - Understanding of the [core concepts](../smart-contracts/) — accounts, notes, transactions.

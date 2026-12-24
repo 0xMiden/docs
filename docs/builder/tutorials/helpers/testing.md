@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: "Testing with MockChain"
-description: "Learn how to test Miden Rust compiler contracts using MockChain for simulating blockchain behavior locally."
+description: "Test contracts on MockChain, including Miden Bank MASM packages and native Rust transaction fixtures."
 ---
 
 # Testing with MockChain
@@ -17,6 +17,10 @@ MockChain simulates:
 - Transaction execution
 
 This enables fast, deterministic testing of your Miden contracts.
+
+:::tip Testing Miden Bank
+For the [MASM bank](../miden-bank/00-project-setup.md), use the manifests, lock and native modules in `examples/miden-bank`. Run `cargo test --locked -p integration` there. Its code assembles MASM from source in memory. Skip the generic project setup below and go to [Creating Account from Package](#creating-account-from-package).
+:::
 
 ## Test Project Setup
 
@@ -66,35 +70,9 @@ pub mod helpers;
 
 ## Building Contracts for Tests
 
-Use the [contract toolchain](../../get-started/setup/installation.md#rust-project) to build contracts and then load the generated `.masp` artifact. Clear the host Cargo settings in the child process so rustup selects the nightly toolchain in `contracts/`.
+Both MASM examples assemble their contracts from source inside the native Rust test. In the [counter workspace](../../get-started/setup/installation.md#rust-project), `CounterPackages::build()` assembles the component, attaches its storage schema and links the increment note to it. The [complete test](#complete-test-example) uses both packages.
 
-```rust title="integration/src/helpers.rs"
-use std::{path::Path, process::Command};
-use anyhow::{bail, Context, Result};
-use miden_protocol::{assembly::Package, utils::serde::Deserializable};
-
-pub fn build_project_in_dir(dir: &Path, release: bool) -> Result<Package> {
-    let profile = if release { "release" } else { "debug" };
-    let output = Path::new("target/miden").join(profile).join("out.masp");
-    let status = Command::new("miden")
-        .current_dir(dir)
-        .env_remove("CARGO")
-        .env_remove("RUSTUP_TOOLCHAIN")
-        .arg("build")
-        .arg(if release { "--release" } else { "--debug" })
-        .arg("-o")
-        .arg(&output)
-        .status()
-        .context("failed to run miden build")?;
-    if !status.success() {
-        bail!("miden build failed with {status}");
-    }
-
-    let package_bytes = std::fs::read(dir.join(output))?;
-    Package::read_from_bytes(&package_bytes)
-        .context("Failed to deserialize package")
-}
-```
+In Miden Bank, call `bank_package()` once and pass the result to `script_package()` for each note or transaction script. This ensures that the scripts call the same procedures as the bank account under test.
 
 ## MockChain Basics
 
@@ -178,303 +156,194 @@ impl Default for AccountCreationConfig {
 
 ### Creating Account from Package
 
+The following bank snippets use the companion project's `integration` crate. The bank package includes an explicit schema with a zero flag and an empty map. The test helper adds `BasicWallet` and `NoAuth`. The network client uses the owner's `AuthSingleSig` instead.
+
+Start a fresh `#[tokio::test]` returning `anyhow::Result<()>`. Put the snippets from here through **Reading Storage After Transaction** inside that function in order and finish it with `Ok(())`. The builder creates the input notes directly, so the sender starts with an empty wallet.
+
 ```rust
-use std::{path::Path, sync::Arc};
-
-use miden_protocol::{
-    account::{
-        component::InitStorageData, AccountBuilder, AccountComponent, StorageSlotName,
-    },
-    Word,
+use integration::{
+    bank::{bank_package, script_package, BALANCES, INITIALIZED},
+    helpers::{create_testing_account_from_package, create_testing_note_from_package, NoteCreationConfig},
 };
-use miden_testing::{AccountState, Auth};
+use miden_protocol::account::StorageSlotName;
+use miden_testing::{Auth, MockChain};
 
-// Build the contract
-let bank_package = Arc::new(build_project_in_dir(
-    Path::new("../contracts/bank-account"),
-    true,  // release mode
-)?);
-
-// Initialize values declared by the package's storage schema.
-let initialized_slot =
-    StorageSlotName::new("bank_account::bank::initialized")
-        .expect("Valid slot name");
-let mut init_storage_data = InitStorageData::default();
-init_storage_data.insert_value(&initialized_slot, Word::default())?;
-
-let config = AccountCreationConfig {
-    init_storage_data,
-    ..Default::default()
-};
-
-// Instantiate the component from the package and add an existing account.
-let component = AccountComponent::from_package(
-    (*bank_package).clone(),
-    &config.init_storage_data,
-)?;
-let account = builder.add_account_from_builder(
-    Auth::IncrNonce,
-    AccountBuilder::new([7_u8; 32])
-        .account_type(config.account_type)
-        .with_component(component),
-    AccountState::Exists,
-)?;
+let mut builder = MockChain::builder();
+let faucet = builder.add_existing_basic_faucet(Auth::IncrNonce, "TEST", 10_000, None)?;
+let sender = builder.add_existing_wallet(Auth::IncrNonce)?;
+let package = bank_package()?;
+let initialized_slot = StorageSlotName::new(INITIALIZED)?;
+let balances_slot = StorageSlotName::new(BALANCES)?;
+let account = create_testing_account_from_package(package.clone(), Default::default())?;
+builder.add_account(account.clone())?;
 ```
 
 ## Creating Notes
 
 ### Creating Notes with Assets
 
+Use the faucet and sender from the builder above. Link the note to the same bank package that created the account.
+
 ```rust
-use std::{path::Path, sync::Arc};
+use miden_protocol::{asset::FungibleAsset, note::NoteAssets, transaction::RawOutputNote};
 
-use miden_protocol::{asset::FungibleAsset, transaction::RawOutputNote};
-use miden_standards::testing::note::NoteBuilder;
-
-// Build note script
-let deposit_note_package = Arc::new(build_project_in_dir(
-    Path::new("../contracts/deposit-note"),
-    true,
-)?);
-
-// Create assets to attach
-let deposit_amount: u64 = 1000;
-let fungible_asset = FungibleAsset::new(faucet.id(), deposit_amount)?;
-
-// Create the note from the compiled package.
-let mut rng = rand::rng();
-let deposit_note = NoteBuilder::new(sender.id(), &mut rng)
-    .package((*deposit_note_package).clone())
-    .add_assets([fungible_asset.into()])
-    .build()?;
-
-// Add to MockChain
+let asset = FungibleAsset::new(faucet.id(), 1_000)?;
+let deposit_note = create_testing_note_from_package(
+    script_package("deposit-note", &package)?,
+    sender.id(),
+    NoteCreationConfig {
+        assets: NoteAssets::new(vec![asset.into()])?,
+        ..Default::default()
+    },
+)?;
 builder.add_output_note(RawOutputNote::Full(deposit_note.clone()));
 ```
 
 ### Creating Notes with Inputs
 
-For notes that read parameters via `active_note::get_storage()`:
+A withdrawal request carries no assets. Use the bank's [14-element format](../miden-bank/07-output-notes.md) for a payment of 500 units. This fixed output serial is for a single MockChain test.
 
 ```rust
-use miden_protocol::{Felt, Word};
+use integration::bank::withdrawal_storage;
+use miden_protocol::{note::NoteType, Word};
 
-// Note storage is a vector of Felts. Define and document the schema for each note.
-let serial_num = Word::from([
-    Felt::new(0x1234567890abcdef).expect("serial limb is below the field modulus"),
-    Felt::new(0xfedcba0987654321).expect("serial limb is below the field modulus"),
-    Felt::new(0xdeadbeefcafebabe).expect("serial limb is below the field modulus"),
-    Felt::new(0x0123456789abcdef).expect("serial limb is below the field modulus"),
-]);
-let storage = vec![
-    // Serial number [0-3]
-    serial_num[0], serial_num[1], serial_num[2], serial_num[3],
-    // Additional parameters [4-5]
-    Felt::from(tag),
-    Felt::ONE, // note_type (1 = Public)
-];
-
-let mut rng = rand::rng();
-let note = NoteBuilder::new(sender.id(), &mut rng)
-    .package((*note_package).clone())
-    .note_storage(storage)?
-    .build()?;
+let payment = FungibleAsset::new(faucet.id(), 500)?;
+let serial = Word::from([11u32, 22, 33, 44]);
+let storage = withdrawal_storage(sender.id(), payment, serial, NoteType::Public);
+let request = create_testing_note_from_package(
+    script_package("withdraw-request-note", &package)?,
+    sender.id(),
+    NoteCreationConfig { storage, ..Default::default() },
+)?;
+builder.add_output_note(RawOutputNote::Full(request.clone()));
 ```
 
 ## Executing Transactions
 
-### Basic Transaction Execution
-
-```rust
-// Build MockChain after adding all accounts and notes
-let mut mock_chain = builder.build()?;
-
-// Build and execute a transaction that consumes a committed note.
-let executed_tx = mock_chain
-    .build_transaction(account.id())
-    .authenticated_input_note(note.id())
-    .build()?;
-let executed_tx = executed_tx.execute().await?;
-
-// Add to pending transactions and prove block
-mock_chain.add_pending_executed_transaction(&executed_tx)?;
-mock_chain.prove_next_block()?;
-
-// Read the updated account from committed chain state.
-let account = mock_chain.committed_account(account.id())?;
-```
-
 ### Transaction with Script
 
-For transaction scripts (like initialization):
+For the bank, commit initialization before trying to consume a deposit. Build the chain once, after registering all accounts and notes.
 
 ```rust
 use miden_protocol::transaction::TransactionScript;
 
-// Build the transaction script
-let init_package = Arc::new(build_project_in_dir(
-    Path::new("../contracts/init-tx-script"),
-    true,
-)?);
-
-let init_tx_script = TransactionScript::from_package(&init_package)?;
-
-// Execute with script
+let mut mock_chain = builder.build()?;
+let init_package = script_package("init-tx-script", &package)?;
 let executed_tx = mock_chain
     .build_transaction(account.id())
-    .tx_script(init_tx_script)
+    .tx_script(TransactionScript::from_package(&init_package)?)
     .build()?
     .execute()
     .await?;
+mock_chain.add_pending_executed_transaction(&executed_tx)?;
+mock_chain.prove_next_block()?;
+```
+
+### Basic Transaction Execution
+
+```rust
+let executed_tx = mock_chain
+    .build_transaction(account.id())
+    .authenticated_input_note(deposit_note.id())
+    .build()?
+    .execute()
+    .await?;
+mock_chain.add_pending_executed_transaction(&executed_tx)?;
+mock_chain.prove_next_block()?;
 ```
 
 ### Transactions with Expected Output Notes
 
-When your contract creates output notes, specify them:
+The bank pays the note sender. Build the expected P2ID independently. The following execution checks its output and leaves the chain at the deposit block until you commit the withdrawal.
 
 ```rust
-use miden_protocol::{note::Note, transaction::RawOutputNote};
+use miden_client::note::{Note, NoteTag, P2idNoteStorage, PartialNoteMetadata};
 
-// Build the expected output note
-let expected_note = Note::new(
-    output_assets,
-    output_metadata,
-    recipient,
+let expected = Note::new(
+    NoteAssets::new(vec![payment.into()])?,
+    PartialNoteMetadata::new(account.id(), NoteType::Public)
+        .with_tag(NoteTag::with_account_target(sender.id())),
+    P2idNoteStorage::new(sender.id()).into_recipient(serial),
 );
-
-let executed_tx = mock_chain
+let withdrawal = mock_chain
     .build_transaction(account.id())
-    .authenticated_input_note(input_note.id())
-    .expected_output_note(RawOutputNote::Full(expected_note))
+    .authenticated_input_note(request.id())
+    .expected_output_notes(vec![RawOutputNote::Full(expected.clone())])
     .build()?
     .execute()
     .await?;
+assert_eq!(withdrawal.output_notes().num_notes(), 1);
+assert_eq!(withdrawal.output_notes().get_note(0).header(), expected.header());
 ```
 
 ## Verifying State Changes
 
 ### Reading Storage After Transaction
 
+Read the committed account after each block. For this single-depositor fixture the vault and the ledger agree.
+
 ```rust
-use miden_protocol::{account::StorageMapKey, asset::FungibleAsset, Felt, Word};
+use integration::bank::balance_key;
+use miden_protocol::account::StorageMapKey;
 
-// After adding the transaction and proving its block...
-let account = mock_chain.committed_account(account.id())?;
+let key = StorageMapKey::new(balance_key(sender.id(), asset));
+let before = mock_chain.committed_account(account.id())?;
+assert_eq!(before.storage().get_item(&initialized_slot)?, Word::from([1u32, 0, 0, 0]));
+assert_eq!(before.storage().get_map_item(&balances_slot, key)?, asset.to_value_word());
+assert_eq!(u64::from(before.vault().get_balance(asset.id())?), 1_000);
 
-// Read Value storage (by slot name)
-let value: Word = account.storage().get_item(&initialized_slot)?;
-
-// Read Map storage (by slot name)
-// Use the deposited asset's key: limb 2 includes its metadata byte.
-let asset_key = FungibleAsset::new(faucet.id(), 1000)?.to_id_word();
-let key = Word::from([
-    depositor.prefix().as_felt(),
-    depositor.suffix(),
-    asset_key[3],
-    asset_key[2],
-]);
-let balance = account
-    .storage()
-    .get_map_item(&balances_slot, StorageMapKey::new(key))?;
-
-// Assert expected values
-assert_eq!(
-    balance,
-    Word::from([Felt::from(1000_u32), Felt::ZERO, Felt::ZERO, Felt::ZERO]),
-    "Balance should match deposited amount"
-);
+mock_chain.add_pending_executed_transaction(&withdrawal)?;
+mock_chain.prove_next_block()?;
+let after = mock_chain.committed_account(account.id())?;
+assert_eq!(after.storage().get_map_item(&balances_slot, key)?, payment.to_value_word());
+assert_eq!(u64::from(after.vault().get_balance(asset.id())?), 500);
 ```
 
 ## Testing Error Conditions
 
 ### Expecting Transaction Failure
 
+Check the specific assertion. For example, run the deposit **before** the initialization transaction on a fresh chain. The bank tests depend on `miden-tx` for the error-matching macro.
+
 ```rust
-#[tokio::test]
-async fn should_fail_without_initialization() -> anyhow::Result<()> {
-    // Setup WITHOUT initialization step...
+use miden_protocol::errors::MasmError;
+use miden_testing::assert_transaction_executor_error;
 
-    // Execute and expect failure
-    let result = mock_chain
-        .build_transaction(account.id())
-        .authenticated_input_note(note.id())
-        .build()?
-        .execute()
-        .await;
-
-    assert!(
-        result.is_err(),
-        "Expected transaction to fail, but it succeeded"
-    );
-
-    // Optionally check error message
-    if let Err(e) = result {
-        println!("Expected error: {}", e);
-    }
-
-    Ok(())
-}
+let result = mock_chain.build_transaction(account.id())
+    .authenticated_input_note(deposit_note.id()).build()?.execute().await;
+assert_transaction_executor_error!(result, MasmError::new("bank not initialized"));
 ```
 
 ### Testing Constraint Violations
 
-```rust
-#[tokio::test]
-async fn deposit_exceeds_max_should_fail() -> anyhow::Result<()> {
-    // Create deposit with amount > MAX_DEPOSIT_AMOUNT
-    let large_amount: u64 = 2_000_000;  // Max is 1,000,000
+For the oversized deposit, initialize first and use 1,000,001 units. The expected assertion is `deposit limit exceeded`. Run the companion test directly.
 
-    // ... setup code ...
-
-    let transaction = mock_chain
-        .build_transaction(account.id())
-        .authenticated_input_note(note.id())
-        .build()?;
-    let result = transaction.execute().await;
-
-    assert!(
-        result.is_err(),
-        "Expected deposit to fail due to max limit"
-    );
-
-    Ok(())
-}
+```bash
+cargo test --locked -p integration --test deposit_test deposit_exceeds_max_should_fail
 ```
 
 ## Complete Test Example
 
-```rust title="integration/tests/counter_test.rs"
-use std::{path::Path, sync::Arc};
+This shorter version of the [counter test](../../get-started/your-first-smart-contract/test.md) checks one increment. Try it in a fresh copy of the counter workspace. It uses that project's integration crate and storage helpers.
 
+```rust title="integration/tests/counter_test.rs"
 use anyhow::Context;
-use integration::helpers::build_project_in_dir;
+use integration::{
+    helpers::{counter_storage_slot, COUNTER_STORAGE_KEY},
+    packages::CounterPackages,
+};
 use miden_protocol::{
     account::{
-        auth::AuthScheme,
-        component::InitStorageData,
-        AccountBuilder,
-        AccountComponent,
-        AccountType,
-        StorageMapKey,
-        StorageSlotName,
+        auth::AuthScheme, component::InitStorageData, AccountBuilder, AccountComponent,
+        AccountType, StorageMapKey,
     },
     crypto::rand::RandomCoin,
     note::NoteScript,
     transaction::RawOutputNote,
-    Felt,
     Word,
 };
 use miden_standards::testing::note::NoteBuilder;
 use miden_testing::{AccountState, Auth, MockChain};
-
-const COUNTER_STORAGE_KEY: Word =
-    Word::new([Felt::ZERO, Felt::ZERO, Felt::ZERO, Felt::ONE]);
-
-fn counter_storage_slot() -> anyhow::Result<StorageSlotName> {
-    Ok(StorageSlotName::new(
-        "counter_account::counter_contract::count_map",
-    )?)
-}
 
 #[tokio::test]
 async fn counter_test() -> anyhow::Result<()> {
@@ -484,15 +353,7 @@ async fn counter_test() -> anyhow::Result<()> {
         auth_scheme: AuthScheme::Falcon512Poseidon2,
     })?;
 
-    let contract_package = Arc::new(build_project_in_dir(
-        Path::new("../contracts/counter-account"),
-        true,
-    )?);
-    let note_package = Arc::new(build_project_in_dir(
-        Path::new("../contracts/increment-note"),
-        true,
-    )?);
-
+    let packages = CounterPackages::build()?;
     let counter_storage_slot = counter_storage_slot()?;
     let mut init_storage_data = InitStorageData::default();
     init_storage_data.insert_map_entry(
@@ -501,7 +362,7 @@ async fn counter_test() -> anyhow::Result<()> {
         0_u64,
     )?;
 
-    let counter_component = AccountComponent::from_package((*contract_package).clone(), &init_storage_data)
+    let counter_component = AccountComponent::from_package(packages.account, &init_storage_data)
         .context("failed to build account component from counter package")?;
     let counter_account = builder.add_account_from_builder(
         Auth::BasicAuth {
@@ -514,12 +375,12 @@ async fn counter_test() -> anyhow::Result<()> {
     )?;
 
     let mut note_rng = RandomCoin::new(Word::from(
-        NoteScript::from_package(note_package.as_ref())
+        NoteScript::from_package(&packages.note)
             .context("failed to build note script from package")?
             .root(),
     ));
     let counter_note = NoteBuilder::new(sender.id(), &mut note_rng)
-        .package((*note_package).clone())
+        .package(packages.note)
         .build()
         .context("failed to build counter note from package")?;
 
@@ -549,32 +410,24 @@ async fn counter_test() -> anyhow::Result<()> {
 }
 ```
 
-For a step-by-step walkthrough, see
-[Test Your Contract](../../get-started/your-first-smart-contract/test).
-
 ## Running Tests
 
-From the `integration/` directory, run:
+From the counter workspace root, run the integration test by name.
 
 ```bash title=">_ Terminal"
-# Run all tests
-cargo test -p integration -- --nocapture
-
-# Run the configured integration test target
-cargo test -p integration --test my_test -- --nocapture
-
-# Run with verbose output
-RUST_LOG=debug cargo test -p integration -- --nocapture
+cargo test --locked -p integration --test counter_test -- --nocapture
 ```
+
+In either the counter or bank workspace, omit `--test counter_test` to run the full integration suite. For verbose logs, prefix the command with `RUST_LOG=debug`. The generic crate in [Test Project Setup](#test-project-setup) names its test target `my_test` instead.
 
 ## Key Takeaways
 
 1. **MockChain Builder Pattern** - Use `MockChain::builder()` to set up test environments
-2. **Build Contracts First** - Use `build_project_in_dir()` to compile contracts before tests
+2. **Build Contracts First** - Use `bank_package()` and `script_package()` for Miden Bank, or `CounterPackages::build()` for the counter
 3. **Configure Storage Slots** - Match your contract's storage layout when creating accounts
 4. **Read Committed State** - After proving a block, use `committed_account()` for updated state
 5. **Prove Blocks** - Call `prove_next_block()` after adding executed transactions
-6. **Test Failures** - Use `result.is_err()` to verify constraint violations
+6. **Test Failures** - Check the specific assertion that should have failed
 
 ## Next Steps
 

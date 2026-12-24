@@ -65,22 +65,15 @@ diagnostics with markers and assertions to isolate the failing operation:
 
 ### Example
 
-```rust
-pub fn withdraw(&mut self, depositor: AccountId, amount: Felt) {
-    let balance = self.get_balance(depositor);
-    miden::println!("loaded balance");
+In [Miden Bank](../miden-bank/08-complete-flows.md), the transaction script runs after the withdrawal note. To check the ledger at that point, call the bank's getter with the depositor and asset already on the stack.
 
-    // Check the assumption used by the code below.
-    assert_eq(balance, felt!(1000));
-
-    let new_balance = balance - amount;
-    self.balances.set(depositor, new_balance);
-    miden::println!("updated balance");
-}
+```masm
+call.bank_account::get_depositor_balance
+eq.500 assert.err="unexpected ledger balance"
+dropw dropw drop
 ```
 
-Move the markers and assertion through the function to narrow down which assumption or operation
-fails.
+Run `cargo test --locked -p integration --test flows -- --nocapture` in the Part 8 lab. Change the expected amount in `check_ledger` from 500 to 501 to trigger the assertion, then restore 500. If the check fails with 500, compare the account ID limbs and the encoded asset ID against the native map key before investigating the subtraction.
 
 ## Limitations
 

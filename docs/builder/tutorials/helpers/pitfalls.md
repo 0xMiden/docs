@@ -40,19 +40,21 @@ if a < b {
 
 ### Example from Bank Contract
 
-```rust title="contracts/bank-account/src/lib.rs"
-// Validating deposit amount
-const MAX_DEPOSIT_AMOUNT: u32 = 1_000_000;
+In [Miden Bank](../miden-bank/02-constants-constraints.md), `credit` receives `[amount, current]` after the account validates the fungible asset. The first comparison enforces the per-deposit cap. The second bounds the sum before adding.
 
-// Asset::amount() validates that the asset is fungible and returns AssetAmount.
-let amount = asset.amount();
+```masm title="contracts/bank-account/bank_account.masm"
+const MAX_DEPOSIT = 1000000
 
-// Use integer comparison
-assert!(
-    amount <= AssetAmount::from(MAX_DEPOSIT_AMOUNT),
-    "Deposit exceeds maximum"
-);
+proc credit()
+    dup lte.MAX_DEPOSIT assert.err="deposit limit exceeded"
+    dup neq.0 assert.err="empty deposit"
+    dup push.FUNGIBLE_ASSET_MAX_AMOUNT swap sub
+    dup.2 gte assert.err="balance limit exceeded"
+    add
+end
 ```
+
+Import `FUNGIBLE_ASSET_MAX_AMOUNT` from `miden::protocol::asset`. The bank's limit uses base units.
 
 :::warning Raw Felt values
 When a protocol API genuinely gives you a raw `Felt`, use `as_canonical_u64()` only after
@@ -288,12 +290,12 @@ self.balances.set(key, new_balance);
 
 ### Example from Bank Contract
 
-```rust title="contracts/bank-account/src/lib.rs"
-pub fn withdraw(&mut self, key: Word, withdraw_asset: Asset) {
-    let current_balance: AssetAmount = self.balances.get(key);
-    let new_balance = current_balance - withdraw_asset.amount();
-    self.balances.set(key, new_balance);
-}
+The bank reads the current balance with the active note sender's key. After `load_entry` the amount is at depth 12. Duplicating the balance moves the amount one position deeper during the comparison.
+
+```masm title="contracts/bank-account/bank_account.masm"
+# [current, 0, 0, 0, KEY, ID, amount, 0, 0, 0, ...]
+dup dup.13 gte assert.err="insufficient balance"
+dup.12 sub exec.save_entry
 ```
 
 :::danger Critical Security Issue
@@ -340,43 +342,24 @@ Storage map lookups return unexpected results or zeros when keys are constructed
 
 ### Solution
 
-Define a single key construction pattern and use it everywhere:
+Use the same order in the bank and the client. A fungible asset's ID includes its metadata byte in limb 2. Replacing that limb with the raw faucet suffix changes the key.
 
-```rust title="contracts/bank-account/src/lib.rs"
-use miden::{component_storage, AccountId, Asset, AssetAmount, StorageMap, Word};
+```masm title="contracts/bank-account/bank_account.masm"
+# [suffix, prefix, ID, VALUE] -> [KEY, ID, VALUE]
+proc balance_key()
+    dup.4 dup.6
+    movup.2 movup.3
+end
+```
 
-#[component_storage]
-struct BankStorage {
-    #[storage(description = "fungible balances by depositor and asset")]
-    balances: StorageMap<Word, AssetAmount>,
-}
-
-impl BankStorage {
-    /// Combine the depositor and fungible asset ID into one map key.
-    fn balance_key(depositor: AccountId, asset: &Asset) -> Word {
-        // Reject non-fungible assets before deriving the compact key.
-        let _ = asset.amount();
-
-        Word::from([
-            depositor.prefix,
-            depositor.suffix,
-            asset.key[3],
-            asset.key[2],
-        ])
-    }
-
-    fn get_depositor_balance(&self, depositor: AccountId, asset: &Asset) -> AssetAmount {
-        let key = BankStorage::balance_key(depositor, asset);
-        self.balances.get(key)
-    }
-
-    fn update_balance(&mut self, depositor: AccountId, asset: &Asset, amount: AssetAmount) {
-        let key = BankStorage::balance_key(depositor, asset);
-        let current = self.balances.get(key);
-        self.balances.set(key, current + amount);
-    }
+```rust title="integration/src/bank.rs"
+pub fn balance_key(owner: AccountId, asset: FungibleAsset) -> Word {
+    let id = asset.to_id_word();
+    Word::from([owner.prefix().as_felt(), owner.suffix(), id[3], id[2]])
 }
 ```
+
+[Part 8](../miden-bank/08-complete-flows.md) checks both the getter and the committed map entry.
 
 ---
 
@@ -412,34 +395,20 @@ When creating P2ID (Pay-to-ID) output notes, you need the script's MAST root. Th
 
 ### Solution
 
-Carry the P2ID script root on the initiating note's storage and read it at runtime instead of hardcoding a value:
+In [Part 7](../miden-bank/07-output-notes.md), the host includes the standard root in positions 10–13 of the 14-element request. Compare the entire word with the linked P2ID entry point. The start position is unaligned, so load individual elements.
 
-```rust title="contracts/bank-account/src/lib.rs"
-// The withdraw-request note encodes the P2ID script root in storage elements
-// 10 through 13 (4 felts = 1 Word). The Poseidon2-hashed digest of the P2ID note
-// script is injected by the caller when the note is created.
-let storage = active_note::get_storage();
-let script_root = Word::from([
-    storage[10], storage[11], storage[12], storage[13],
-]);
-
-// Pass the script root through to the P2ID-note constructor
-self.create_p2id_note(serial_num, &asset, depositor, tag, note_type, script_root);
+```masm title="contracts/withdraw-request-note/withdraw_request_note.masm"
+loc_load.13 loc_load.12 loc_load.11 loc_load.10
+procref.p2id::main assert_eqw.err="wrong P2ID script root"
 ```
 
-On the client side, compute the script root dynamically from the standard P2ID note script instead of hardcoding it:
+In the account, `p2id::prepare_note` independently selects the standard script and uses the sender obtained via `active_note::get_sender`. A request cannot choose the payment script or substitute another recipient. The host can obtain the current root from the same locked standards release.
 
 ```rust
-use miden_client::note::P2idNote;
-use miden_client::Word;
+use miden_client::{note::P2idNote, Word};
 
-// Script roots are typed NoteScriptRoot values; convert when a Word is needed.
-let p2id_script_root: Word = P2idNote::script_root().into();
+let p2id_script_root = Word::from(P2idNote::script_root());
 ```
-
-:::info Why Not Hardcode
-The native hash function changed from RPO to Poseidon2 in v0.14, so every MAST root — including the P2ID script's — is different from v0.13. Any hardcoded digest from v0.13 will fail a script-root check on current releases. Reading the root from `P2idNote::script_root()` (or the active note's storage for onchain code) keeps the contract resilient to future script changes.
-:::
 
 ---
 
