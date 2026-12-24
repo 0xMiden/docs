@@ -97,7 +97,7 @@ To run the code examples in this guide, you'll need to set up a development envi
 
 ### Rust Environment
 
-Use the [Rust project](./setup/installation#rust-project) from installation. From its root, run:
+Use the native client in the [counter workspace](./setup/installation#rust-project). From `counter-project/`, run:
 
 ```bash title=">_ Terminal"
 cd integration
@@ -112,7 +112,7 @@ touch src/bin/demo.rs
 Copy the Rust code example into the file, then run:
 
 ```bash title=">_ Terminal"
-cargo run --bin demo --release
+cargo run --bin demo --release --locked
 ```
 
 ### TypeScript Environment

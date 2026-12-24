@@ -1,174 +1,123 @@
 ---
 sidebar_position: 3
 title: Deploy Your Contract
-description: Learn about the integration folder and deploy your counter contract to a local Miden network.
+description: Use the native Rust client to create and fund a public MASM counter, publish an increment note and verify the committed result on a local network.
 ---
 
 # Deploy Your Contract
 
-In this section, you'll learn about how to deploy and interact with your counter contract using the included "increment-count" scripts.
+The counter becomes visible onchain when its first state change commits. In this example that happens when the account consumes a funding note. At that point its count is still zero. You'll then publish and consume an increment note to change it to one.
 
 ## Understanding the Integration Folder
 
-The `integration/` folder is a crucial part of your Miden project workspace. It serves as the command center for all interactions with your smart contracts. Let's explore its structure and purpose.
-
-From the workspace root, inspect your project's integration folder:
+From your [project root](./create.md#setting-up-your-project), inspect the native Rust crate.
 
 ```bash title=">_ Terminal"
-ls -la integration
+ls integration/src integration/src/bin integration/tests
 ```
-
-You'll see a structure like:
 
 ```text
 integration/
-├── Cargo.toml                  # Integration crate configuration
+├── Cargo.toml
 ├── src/
-│   ├── bin/                    # Executable scripts for onchain interactions
-│   │   └── increment_count.rs  # Script to deploy and increment counter
-│   ├── funding.rs              # Funds the counter and sender
-│   ├── helpers.rs              # Temporary helper file
-│   └── lib.rs                  # Exports helpers
-└── tests/                      # Integration tests
-    └── counter_test.rs         # Tests for counter contract
+│   ├── bin/
+│   │   ├── assemble.rs           # Assemble and check the packages
+│   │   └── increment_count.rs    # Run the funded counter demo
+│   ├── funding.rs                # Discover and consume fee notes
+│   ├── helpers.rs                # Create the client and accounts, wait for commitment
+│   ├── packages.rs               # Assemble, link and load the two packages
+│   └── lib.rs                    # Export the shared modules
+└── tests/
+    └── counter_test.rs           # Execute the counter on MockChain
 ```
 
-## Purpose of the Integration Folder
-
-The integration folder serves two essential functions in Miden development:
-
-### 1. Contract Interaction Scripts (Binary Executables)
-
-Think of the scripts in `src/bin/` as Miden's equivalent to [**Foundry scripts**](https://www.getfoundry.sh/forge/scripting). These are executable Rust binaries that handle all your contract interactions:
-
-- **Contract Deployment**: Scripts that create and deploy accounts to the network
-- **Function/Procedure Calls**: Scripts that interact with deployed contracts through notes or [transaction scripts](/reference/protocol/transaction#transaction-lifecycle)
-- **State Queries**: Scripts that read contract state from the network
-- **Operations**: Scripts for contract upgrades, configuration changes, etc.
-
-Each binary is designed to handle a specific task.
-
-### 2. Testing Infrastructure
-
-All testing logic for your smart contracts lives here:
-
-- **Integration Tests**: End-to-end tests that verify contract behavior on a running node
-- **Mockchain Tests**: Local testing using Miden's testing framework
-
-This separation ensures your contract logic in `contracts/` remains clean and focused while all interaction complexity is managed in the integration layer.
+The client and the tests load the same packages. You can run [MockChain](./test.md) before starting a node.
 
 ## The Increment Count Script
 
-Let's examine the `increment_count.rs` script located at `integration/src/bin/increment_count.rs`. This script demonstrates the complete lifecycle of deploying and interacting with your counter contract.
-
-The script performs these key operations:
-
-1. **Sets up a Miden client** connected to the local node
-2. **Builds both contract packages** (counter account and increment note)
-3. **Creates the counter account** with initial storage configuration
-4. **Creates a sender account** for publishing notes
-5. **Funds both accounts** by consuming their public payment notes
-6. **Creates and publishes the increment note**
-7. **Consumes the note** to trigger the counter increment
-
 ### Running the Script
 
-Start the [local network](../../tools/clients/local-node-testing.md#start-a-local-node). In `integration/src/helpers.rs`, change `ClientBuilder::for_testnet()` to `ClientBuilder::for_localhost()` in `setup_client()`. Use a fresh workspace so the SQLite store belongs to this chain.
+Start a [local v0.18.4 network](../../tools/clients/local-node-testing.md#start-a-local-node) with RPC on port 57291 and the funding service on port 50401. Use a fresh project for a new genesis. The local demo stores its SQLite database and keys under `integration/.miden-local-v0.19/`. Keep previous stores and keys separate.
 
-The script prints the counter and sender IDs. Leave it running and [request a public funding note](../../tools/clients/local-node-testing.md#fund-an-account) for each ID from the local funding service, even if the prompt shows the Testnet faucet URL. The script discovers and consumes both notes before publishing the increment note.
+:::warning Public demo account
+The counter uses `NoAuth`. Anyone can execute transactions on it, including spending assets. Use disposable accounts and test tokens only.
+:::
 
-From the workspace root, set `MIDENUP_HOME` so the generated helper invokes `miden build`, then run the increment script:
+From the workspace root, run the demo on localhost. The `--` separator passes `--local` to the binary.
 
 ```bash title=">_ Terminal"
-cd integration
-export MIDENUP_HOME="$(midenup show home)"
-cargo run --bin increment_count --release --locked
+(cd integration && cargo run --release --locked --bin increment_count -- --local)
 ```
 
+Leave it running. When the client prints `Counter account ID` and `Sender account ID`, [request a public funding note](../../tools/clients/local-node-testing.md#fund-an-account) for **each** ID. In another terminal run the following command twice, replacing the example ID with each full hex ID, including `0x`.
+
+```bash title=">_ Second terminal"
+ID=0x...
+curl -fsS http://localhost:50401/request-funds \
+  -H 'Content-Type: application/json' \
+  -d "{\"account_id\":\"$ID\",\"amount\":1000000}"
+```
+
+The funding service queues a payment. Let the client sync, discover the notes and consume them. You don't need to paste the serialized notes into the program.
+
 <details>
-<summary>Expected Output</summary>
+<summary>Expected output</summary>
+
+Your block numbers, IDs and balances will differ. Look for both funding transactions and the two separate increment transactions.
 
 ```text
-Latest block: 256
-Counter account ID: 0xb4ed52792dbf6c117b17d6f698a463
-Sender account ID: 0xb84f93447ac8cb911768d477a9162c
+Latest block: ...
+Counter account ID: 0x...
+Sender account ID: 0x...
+Request public funding notes for both accounts at http://localhost:50401/request-funds
 ...
-Counter note hash: "0x7c34ed2a0d79ac8eb5b4de63d1cf4f325286ebfad6b354c3f8577f8fd216308a"
-Note publish transaction ID: "0x15bbfe5bca55af94f06843b1ab0eea1b85064d831e323ac1a1ebcaa4b8e28c03"
-Consume transaction ID: "0x463a7945d29ce5f33b8601a6880b5957e1ab38844d2d5b1b976fa0ed9399c203"
+Funding transaction ID: ...
+Transaction ... committed in block ...
+Funded ...: ... native fee units
+Funding transaction ID: ...
+Transaction ... committed in block ...
+Funded ...: ... native fee units
+Counter note hash: "0x..."
+Note publish transaction ID: "0x..."
+Transaction ... committed in block ...
+Consume transaction ID: "0x..."
+Transaction ... committed in block ...
 Verified committed counter value: 1
 ```
 
 </details>
 
-The script waits for both transactions to commit and reads the count from the updated account.
-
-### What Happens During Execution
-
-The script demonstrates Miden's deployment flow:
-
-1. **Contract Building**: The script compiles both the counter account and increment note contracts
-2. **Account Creation**: Creates a counter account with initial storage (counter value = 0)
-3. **Note Publishing**: Creates an increment note and publishes it to the network
-4. **Note Consumption**: The counter account consumes the note, executing the increment logic
-5. **State Update**: The counter value increases and the change is recorded onchain
-
-This process shows how Miden contracts are deployed through state changes rather than separate deployment transactions.
-
-**Miden's Deployment Flow**: Creating an account locally does not deploy it. Its first committed state-changing transaction publishes it onchain. If the account first consumes a funding note, that transaction publishes it with the counter still at zero. Consuming the increment note then changes the count to one.
-
-## How the Scripts Work
-
-The integration scripts connect to the Miden client and compile each contract by invoking `miden build` as a separate process. After each build, the helper loads the generated Miden package into the native client. You don't need to build the contracts manually before running the script.
-
-Next, we look into how the scripts convert your Rust contract code into deployable Miden contracts.
+The other network option, `--testnet`, creates accounts and submits transactions to public Testnet. It uses a different store, faucet and prover. Keep `--local` for this walkthrough. The [agentic local validator](../../agentic/first-app.md#validate-on-a-real-local-node) exercises the same packages on a separate fee-free chain.
 
 ## Script Breakdown
 
-Let's examine key parts of the increment script:
+Open `integration/src/bin/increment_count.rs`. The excerpts below follow the order of execution.
+
+### Building Contracts from Source
+
+```rust
+let packages = CounterPackages::build()?;
+```
+
+This calls the [assembler](./create.md#building-your-contracts) before connecting to the network. The host reads `counter-account.masp` and `increment-note.masp` from `contracts/target/` and checks their dependency relationship. To load an existing pair in a different program, call `CounterPackages::load` with that directory.
 
 ### Client Setup
 
 ```rust
-let ClientSetup { mut client, keystore } = setup_client().await?;
+let ClientSetup {
+    mut client,
+    keystore,
+} = setup_client(network).await?;
+
 let sync_summary = client.sync_state().await?;
+println!("Latest block: {}", sync_summary.block_num);
 ```
 
-This establishes a connection to the local node and synchronizes with the latest network state.
+With `--local`, the helper selects `ClientBuilder::for_localhost()` and proves transactions locally. Sync supplies the chain tip and protocol configuration, including the native fee asset.
 
-### Building Contracts from Source
-
-The first step is building the Rust contracts into Miden packages:
+### Creating the Counter Account
 
 ```rust
-// Build the counter account contract from source
-let counter_package = Arc::new(
-    build_project_in_dir(Path::new("../contracts/counter-account"), true)
-        .context("Failed to build counter account contract")?
-);
-
-// Build the increment note script from source
-let note_package = Arc::new(
-    build_project_in_dir(Path::new("../contracts/increment-note"), true)
-        .context("Failed to build increment note contract")?
-);
-```
-
-The `build_project_in_dir()` function:
-
-- Takes the path to a contract project
-- Invokes `miden build` in a separate process, using `--release` when requested
-- Resolves the generated `.masp` artifact under the project's `target/miden/` directory
-- Reads and deserializes the compiled package for the native client
-
-These packages contain all the information needed to deploy and interact with your contracts on the Miden network.
-
-### Converting Packages to Deployable Accounts
-
-Once we have the compiled packages, we convert them into deployable accounts and notes:
-
-```rust
-// Configure initial storage for the counter account.
 let counter_storage_slot = counter_storage_slot()?;
 let mut init_storage_data = InitStorageData::default();
 init_storage_data
@@ -179,64 +128,74 @@ let counter_cfg = AccountCreationConfig {
     ..Default::default()
 };
 
-// Convert the counter package into a deployable account
-let counter_account = create_account_from_package(
-    &mut client,
-    counter_package.clone(),
-    counter_cfg
-)
-.await
-.context("Failed to create counter account")?;
+// create counter account
+let counter_account =
+    create_account_from_package(&mut client, Arc::new(packages.account), counter_cfg)
+        .await
+        .context("Failed to create counter account")?;
 ```
 
-The `create_account_from_package()` function:
+The host seeds the map with zero at `[0, 0, 0, 1]`. The helper calls `AccountComponent::from_package` to validate this data against the attached schema. It adds the counter, `BasicWallet` and `NoAuth` to a public account. BasicWallet lets the account receive standard payments. NoAuth removes the signature requirement, but the account still pays fees.
 
-- Takes the compiled contract package
-- Combines it with the provided configuration (storage, settings, etc.)
-- Creates a deployable Miden account that can be used in transactions
-
-**Important**: Accounts that use storage must have that storage seeded when instantiating the account. Storage slots are identified by name rather than index. The slot name follows the pattern `<package>::<interface>::<field_name>`, derived from the component's manifest namespace. We seed the storage with:
-
-- A named `StorageMap` slot, returned by the `counter_storage_slot()` helper (`counter_account::counter_contract::count_map`)
-- The counter key `COUNTER_STORAGE_KEY` (`[0, 0, 0, 1]`), mapped to the initial count `0`
-
-`InitStorageData` carries these seed values into `AccountComponent::from_package()`, which the helper calls for you.
-
-This pre-initialization ensures the account's storage is properly configured before deployment.
-
-### Converting Packages to Executable Notes
-
-Similarly, we convert the note package into an executable note:
+### Creating and Funding the Sender
 
 ```rust
-// Build the increment note directly from the compiled package.
+let sender_cfg = AccountCreationConfig::default();
+let sender_account = create_basic_wallet_account(&mut client, keystore, sender_cfg)
+    .await
+    .context("Failed to create sender wallet account")?;
+println!("Counter account ID: {}", counter_account.id().to_hex());
+println!("Sender account ID: {}", sender_account.id().to_hex());
+let faucet = match network {
+    DemoNetwork::Local => "http://localhost:50401/request-funds",
+    DemoNetwork::Testnet => "https://faucet.testnet.miden.io/",
+};
+println!("Request public funding notes for both accounts at {faucet}");
+ensure_accounts_funded(&mut client, &[counter_account.id(), sender_account.id()]).await?;
+```
+
+The sender is a separate wallet with a signing key. The funding helper checks admission for both accounts and waits up to ten minutes per account. It checks the standard P2ID script and the native fee asset in each payment. The distribution account that sent the payment can differ from the asset issuer. After committing each funding transaction the client checks the balance.
+
+### Creating the Increment Note
+
+```rust
 let counter_note = NoteBuilder::new(sender_account.id(), client.rng())
-    .package((*note_package).clone())
+    .package(packages.note)
     .tag(0)
     .build()
     .context("Failed to create counter note from package")?;
+println!("Counter note hash: {:?}", counter_note.id().to_hex());
+```
 
-// Publish the note to the network
+The note builder takes the assembled script and generates a fresh serial number. The printed hash identifies this particular note. Tag zero is a discovery tag. It does not restrict which compatible counter can consume the note.
+
+### Publishing the Note
+
+```rust
 let note_publish_request = TransactionRequestBuilder::new()
     .own_output_notes(vec![counter_note.clone()])
     .build()
     .context("Failed to build note publish transaction request")?;
+
+let note_publish_tx_id = client
+    .submit_new_transaction(sender_account.id(), note_publish_request)
+    .await
+    .context("Failed to create note publish transaction")?;
+
+println!(
+    "Note publish transaction ID: {:?}",
+    note_publish_tx_id.to_hex()
+);
+wait_for_commit(&mut client, note_publish_tx_id).await?;
 ```
 
-`NoteBuilder` (from `miden_standards::testing::note`):
-
-- Takes the sender account ID and the client's RNG
-- Accepts the compiled note script package via `.package()`
-- Produces an executable note containing the increment script logic
-- The note can then be published to the network and consumed by the target (counter) account
-
-This demonstrates the complete workflow: Rust source code → compiled packages → deployable accounts/notes → network transactions.
+The sender publishes the note as its own output. The client keeps a copy of that exact note and waits for the publication transaction to commit. A fee-paying transaction may also produce a fee note, so the first output need not be the increment note.
 
 ### Note Consumption
 
 ```rust
 let consume_note_request = TransactionRequestBuilder::new()
-    .input_notes([(counter_note.clone(), None)])
+    .input_notes([(counter_note, None)])
     .build()
     .context("Failed to build consume note transaction request")?;
 
@@ -244,12 +203,42 @@ let consume_tx_id = client
     .submit_new_transaction(counter_account.id(), consume_note_request)
     .await
     .context("Failed to create consume note transaction")?;
+
+println!("Consume transaction ID: {:?}", consume_tx_id.to_hex());
+wait_for_commit(&mut client, consume_tx_id).await?;
 ```
 
-The counter account consumes the increment note, executing the note script which calls the counter's increment function.
+The counter consumes the published note in a second transaction. Its script checks the count before and after the write. `wait_for_commit` syncs until the transaction commits, is discarded or times out.
+
+### Reading Committed Storage
+
+```rust
+let counter_account = client
+    .get_account(counter_account.id())
+    .await?
+    .context("Missing counter account")?;
+let count = counter_account.storage().get_map_item(
+    &counter_storage_slot,
+    StorageMapKey::new(COUNTER_STORAGE_KEY),
+)?[0]
+    .as_canonical_u64();
+ensure!(count == 1, "Expected counter value 1, got {count}");
+println!("Verified committed counter value: {count}");
+```
+
+Save the counter ID. You can [read the same entry in Rust or TypeScript](../read-storage.md#reading-a-counter-by-key) without creating another account. Running the deployment command again creates a fresh counter.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Missing package or dependency mismatch | Reassemble both projects from one checkout and check the deployed component's procedure roots. |
+| Registration required | Follow the admission process for this chain before requesting funds. |
+| Funding timeout | Check the chain, both recipient IDs, payment script and fee asset. A funding response alone does not establish a committed balance. |
+| Discarded transaction | Read the reported cause and check the current account and note state. |
+| Commitment timeout | Sync and inspect the printed transaction ID before retrying. A timeout does not cancel the transaction. |
+| Unexpected count | Check the account ID, slot, key and element zero. Other users can change a public NoAuth counter. |
 
 ## Next Steps
 
-Congratulations! You've successfully deployed and interacted with your first Miden smart contract. The integration folder provides the foundation for managing all aspects of your contract lifecycle.
-
-This completes the core smart contract development workflow on Miden. You're now equipped to build and deploy your own smart contracts using these patterns and tools!
+[Test Your Contract](./test.md) on MockChain to check a rejected consumption and two consecutive increments.

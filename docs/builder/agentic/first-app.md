@@ -1,7 +1,7 @@
 ---
 title: "Build your first app"
 sidebar_label: "Build your first app"
-description: "Build and test the Rust counter, validate committed state on a local node, and prepare the React frontend."
+description: "Build and test the MASM counter, validate committed state on a local node, and prepare the React frontend."
 ---
 
 # Build your first app
@@ -16,9 +16,9 @@ Run from the agentic-template root after setup and context checks:
 bash scripts/journey.sh contracts
 ```
 
-The stage runs `cargo test -p integration --release --locked` from `project-template/integration`. Its helpers rebuild both contract packages and assert a committed MockChain transition from 0 to 1. The script sets `MIDENUP_HOME` for the build helper.
+The stage runs `cargo test -p integration --release --locked` in `project-template/integration`. Check that `counter_test` ran. It rebuilds both packages, rejects an attempt to consume the note on an ordinary wallet and checks 0 → 1 → 2 across committed MockChain blocks. See [Test Your Contract](../get-started/your-first-smart-contract/test.md).
 
-Check that `counter_test` ran and its assertion passed. For direct builds, run `miden build --release` inside each contract directory so the toolchain overrides apply. See [Test your contract](../get-started/your-first-smart-contract/test.md) for the test structure.
+To assemble without executing the test, run `(cd project-template && cargo run --release --locked --bin assemble)`. The host registers the component's storage schema and links the increment note to that component. Both packages land in `project-template/contracts/target/`.
 
 ## Validate on a real local node
 
@@ -53,7 +53,7 @@ bash scripts/journey.sh artifacts
 bash scripts/journey.sh frontend
 ```
 
-`artifacts` copies the rebuilt packages to `frontend-template/public/packages/counter-account.masp` and `increment-note.masp`. `frontend` runs unit tests, TypeScript compilation, and a production build. Confirm the frontend loads those packages rather than stale copies.
+`artifacts` copies the rebuilt packages to `frontend-template/public/packages/counter-account.masp` and `increment-note.masp`. `frontend` runs unit tests, TypeScript compilation, and a production build. Compare both files with their sources in `project-template/contracts/target/`. The frontend checks the deployed account against the procedures in the component package before funding or publishing the increment note. Use a matching deployment if the procedure roots change.
 
 The frontend starts without a counter address. To use the counter on Testnet, set `VITE_MIDEN_COUNTER_ADDRESS` in `frontend-template/.env.local` to a compatible public counter with `NoAuth`, `BasicWallet`, and the counter component. The browser client handles increments without a connected wallet. Start the dev server from the workspace root:
 

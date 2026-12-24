@@ -32,14 +32,14 @@ An interactive browser environment for learning Miden and testing smart contract
 </CardGrid>
 
 <Callout variant="tip" title="When to move to a local project">
-The Playground is useful for guided tutorials and end-to-end experiments without local setup. Move to a `miden new` Rust project when you need source control, automated tests, or a custom build and deployment workflow. See [your first smart contract](../get-started/your-first-smart-contract) for the handoff.
+The Playground is useful for guided tutorials and end-to-end experiments without local setup. Move to the local MASM counter project when you need source control, automated tests, or a custom build and deployment workflow. See [your first smart contract](../get-started/your-first-smart-contract) for the handoff.
 </Callout>
 
 ## Related
 
 <CardGrid cols={3}>
   <Card title="First smart contract" href="../get-started/your-first-smart-contract" eyebrow="Tutorial">
-    Install the toolchain and build + deploy a counter contract in Rust.
+    Build a MASM counter and increment note with the native Rust host.
   </Card>
   <Card title="MASM migration changes" href="../migration/masm-changes" eyebrow="Migration">
     Check dynamic dependencies and handle library compilation errors in the browser.

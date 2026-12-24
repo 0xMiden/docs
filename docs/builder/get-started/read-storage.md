@@ -34,7 +34,7 @@ The local network's USDCx faucet is a public account. Read its token configurati
 
 ### Reading the token decimals
 
-Run `cargo run --bin read-decimals --release` for Rust, or call `demo()` for TypeScript.
+Run `cargo run --bin read-decimals --release --locked` for Rust, or call `demo()` for TypeScript.
 
 ```rust title="integration/src/bin/read-decimals.rs"
 use miden_client::{
@@ -115,7 +115,11 @@ The four elements of `token_config` are the current supply, maximum supply, deci
 
 ### Reading a counter by key
 
-Use the `Counter account ID` of a [counter already deployed](./your-first-smart-contract/deploy) on the same network. The ID shown in the deployment output belongs to that example chain. The counter stores its value in a map under the key `[0, 0, 0, 1]`. In the decimals example, keep the client setup and sync. Replace the faucet lookup and output with the following code.
+Use the ID of any public counter on the same local chain that uses the map and key below. Reading it requires no deployment or transaction. If you already ran the [deployment example](./your-first-smart-contract/deploy.md), use the `Counter account ID` it printed.
+
+The MASM component uses the map slot `counter_account::counter_contract::count_map`. Both clients pass the raw key `[0, 0, 0, 1]`. The returned word is `[count, 0, 0, 0]`, so read element zero. A missing map entry represents zero.
+
+In the decimals example keep the client setup and sync, then replace the code from the block header lookup through the decimals output. Keep the final `Ok(())` in Rust.
 
 ```rust
 use miden_client::account::{AccountId, StorageMapKey};
@@ -135,13 +139,19 @@ println!("Count: {}", count[0].as_canonical_u64());
 const id = window.prompt("Counter account ID");
 if (!id) throw new Error("Missing account ID");
 const counter = await client.accounts.getOrImport(id);
-const key = new Word(BigUint64Array.from([0n, 0n, 0n, 1n]));
+const key = Word.newFromFelts([new Felt(0n), new Felt(0n), new Felt(0n), new Felt(1n)]);
 const count = counter.storage().getMapItem("counter_account::counter_contract::count_map", key);
 if (!count) throw new Error("Counter entry not found");
-console.log("Count:", Number(count.toU64s()[0]));
+console.log("Count:", count.toU64s()[0].toString());
 ```
 
-For Rust, remove the unused `FungibleFaucet` import and set `COUNTER_ID` in the shell before running the program. For TypeScript, add `Word` to the existing SDK import and paste the ID when prompted. After one increment, both examples print `Count: 1`.
+For Rust, remove the unused `FungibleFaucet` import, save as `integration/src/bin/read-counter.rs`, and run the following command with the hex ID.
+
+```bash
+COUNTER_ID=0x... cargo run --release --locked --bin read-counter
+```
+
+For TypeScript, add `Felt` and `Word` to the SDK import. Replace the faucet lookup and output after client creation with the snippet above and paste the same ID when prompted. Both clients print `Count: 1` after the first increment and `Count: 2` after another committed increment. If the count is stale, sync and fetch the account again.
 
 ## Reading Account Token Balances
 

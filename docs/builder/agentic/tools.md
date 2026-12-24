@@ -17,7 +17,7 @@ Use Python 3.11+ and keep the checkout matched to your project's release:
 ```bash
 git clone https://github.com/0xMiden/agent-tools.git
 cd agent-tools
-git switch --detach b746c50e25bb027bc78ab7510e2a9bc2c15b44a9
+git switch --detach aa67fa3234a1b643bd50739760ea64a67fcdefa5
 python3 scripts/agent_tools.py list
 python3 scripts/agent_tools.py check
 ```

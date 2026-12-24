@@ -65,7 +65,7 @@ Each account that submits a transaction needs native fee tokens, including a fau
 
 ### Bootstrap native fee funding
 
-Add the following shared helpers once, then use them with each program on this page. In the Rust project, add `pub mod demo_funding;` to `integration/src/lib.rs` and `hex = "0.4"` under `[dependencies]` in `integration/Cargo.toml` to decode the serialized note. Leave the counter's `funding` module in place.
+Add the following shared helpers once, then use them with each program on this page. In a separate copy of the Rust project, add `pub mod demo_funding;` to `integration/src/lib.rs`. Keep the counter’s `funding` and `packages` modules. Run `cargo add --package integration hex@0.4` from that copy’s root to record the dependency for decoding serialized notes in its manifest and lockfile.
 
 The sample outputs omit funding prompts and confirmations. Keep the program running. At each prompt, [request a public funding note](../tools/clients/local-node-testing.md#fund-an-account) for the displayed account in another terminal. Paste the hex value of `note` without quotes. The helper derives its ID and waits for that note to commit. Let the program consume it.
 
