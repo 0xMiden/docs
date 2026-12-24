@@ -33,7 +33,7 @@ cd agentic-template
 From the workspace root, select the revision for this guide and initialize its submodules. For an existing clone, start here.
 
 ```bash
-git switch --detach b65cd2f65995d7483a0847328a4e83d824591555
+git switch --detach db336928485db631860dbd1a604825ef70916461
 git submodule update --init --recursive
 ```
 
@@ -59,6 +59,6 @@ Wait for `setup.sh: complete`. Only then continue to [Check your setup](template
 
 ## Other starting points (optional)
 
-If you only need one part of the stack, use [project-template](https://github.com/0xMiden/project-template/tree/992b19fac4ac0b27874e8dad2be6d0eb8eec5a69) for the MASM contracts and Rust host or [frontend-template](https://github.com/0xMiden/frontend-template/tree/b7853f8a2f0d7b0807d339fa00757c8e14610c1f) for the browser app. Follow the setup instructions in that repository. The journey scripts in this guide belong to agentic-template.
+If you only need one part of the stack, use [project-template](https://github.com/0xMiden/project-template/tree/d179ff9589ba08427fa917d596c4216599731f60) for the MASM contracts and Rust host or [frontend-template](https://github.com/0xMiden/frontend-template/tree/3f884bc95dffb9db005b9c130d710848f37e30ed) for the browser app. Follow the setup instructions in that repository. The journey scripts in this guide belong to agentic-template.
 
 For an existing app, [add selected agent skills](tools.md) without replacing its source or project instructions.

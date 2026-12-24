@@ -17,7 +17,7 @@ Capture the failed command, working directory, exit code, and first useful error
 | Package parse or dependency mismatch | Run the [contracts stage](first-app.md#build-and-test-the-contracts), validate locally and copy both format-7 packages together. Check the deployed component before sending a note |
 | Agent misses a skill | Supply the file directly and check the editor's discovery path; preserve unrelated skills |
 | SDK context or pointers are missing | Review the installed initializer's edits, run it, then repeat the [consumer check](templates.md#optional-automated-context-check) |
-| Consumer check rejects the docs channel | Match `--docs-version` to the project and checker bundle (`0.19` for the pinned template). Use `stable` for the release check, even when the docs status is `pending`. |
+| Consumer check rejects the docs channel | Match `--docs-version` to the project and checker bundle (`0.19` for the pinned template). Use `--docs-channel stable` for the v0.19 snapshot. |
 | Local stage cannot start | Read the report/logs; check Docker, unused ports, rebuilt packages, and host Rust `1.100.1` |
 | Wrong expected-count run fails | Expected count 2 intentionally fails. Confirm both commitments and the final assertion in `validator.log` |
 | Browser account not found | Confirm account ID and chain, synchronize, and restart the server after changing environment variables |

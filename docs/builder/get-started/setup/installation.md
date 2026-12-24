@@ -198,12 +198,12 @@ Choose Rust or TypeScript for the client examples. Use the Rust workspace to ass
 
 ### Rust Project
 
-Clone the [counter template](https://github.com/0xMiden/project-template/tree/992b19fac4ac0b27874e8dad2be6d0eb8eec5a69) and select the revision used in this guide. It includes the MASM account and note, the Rust host and the tests.
+Clone the [counter template](https://github.com/0xMiden/project-template/tree/d179ff9589ba08427fa917d596c4216599731f60) and select the revision used in this guide. It includes the MASM account and note, the Rust host and the tests.
 
 ```bash title=">_ Terminal"
 git clone https://github.com/0xMiden/project-template.git counter-project
 cd counter-project
-git switch --detach 992b19fac4ac0b27874e8dad2be6d0eb8eec5a69
+git switch --detach d179ff9589ba08427fa917d596c4216599731f60
 ```
 
 From `counter-project/`, check the host and assemble both packages.

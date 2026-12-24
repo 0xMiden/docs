@@ -6,9 +6,10 @@ import {loadFreshModule} from '@docusaurus/utils';
 import {compile} from '@mdx-js/mdx';
 import yaml from 'yaml';
 
-const nextTemplateRevision = 'b65cd2f65995d7483a0847328a4e83d824591555';
+const nextTemplateRevision = 'db336928485db631860dbd1a604825ef70916461';
 const stableTemplateRevision = 'a95753e1724528209078c6b634d9af6355f56ecf';
-const toolsRevision = 'b746c50e25bb027bc78ab7510e2a9bc2c15b44a9';
+const nextToolsRevision = 'aa67fa3234a1b643bd50739760ea64a67fcdefa5';
+const stableToolsRevision = 'b746c50e25bb027bc78ab7510e2a9bc2c15b44a9';
 const versions = [
   {root: 'docs', sidebar: 'sidebars.ts'},
   {root: 'versioned_docs/version-0.17', sidebar: 'versioned_sidebars/version-0.17-sidebars.json'},
@@ -102,6 +103,7 @@ for (const {root, sidebar} of versions) {
     assert.ok(commands.indexOf('bash setup.sh') > position + clone.length);
     if (root !== 'versioned_docs/version-0.17') {
       const templateRevision = root === 'docs' ? nextTemplateRevision : stableTemplateRevision;
+      const toolsRevision = root === 'docs' ? nextToolsRevision : stableToolsRevision;
       const pinned = `git switch --detach ${templateRevision}\ngit submodule update --init --recursive`;
       assert.ok(commands.indexOf(pinned) > position, 'select the template before initializing submodules');
       assert.ok(commands.indexOf(pinned) < commands.indexOf('bash setup.sh'));
@@ -189,8 +191,8 @@ test('current onboarding updates the 0.17 checker and contract commands and keep
   --project project-template --profile rust \
   --docs-version 0.17 --docs-channel stable
 `, '')
-      .replace('python3 ../agent-tools/', `git -C ../agent-tools switch --detach ${toolsRevision}\npython3 ../agent-tools/`)
-      .replace('cd agent-tools\n', `cd agent-tools\ngit switch --detach ${toolsRevision}\n`)
+      .replace('python3 ../agent-tools/', `git -C ../agent-tools switch --detach ${nextToolsRevision}\npython3 ../agent-tools/`)
+      .replace('cd agent-tools\n', `cd agent-tools\ngit switch --detach ${nextToolsRevision}\n`)
       .replaceAll('--docs-version 0.17', '--docs-version 0.19')
       .replace(`(
   MIDENUP_HOME="$(midenup show home)"
