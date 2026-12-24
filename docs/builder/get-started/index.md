@@ -1,7 +1,7 @@
 ---
 sidebar_position: 0
 title: Quick Start
-description: Get started with Miden by installing Miden tools using the `midenup` toolchain, creating your first wallet, performing basic operations, and building your first smart contract!
+description: Set up your Miden client, create a wallet, send and consume notes and build your first MASM counter.
 pagination_prev: null
 ---
 
@@ -26,7 +26,7 @@ Before creating or funding an account, [choose your network](../tools/network.md
 
 <CardGrid cols={2}>
   <Card title="Installation" href="./setup/installation" eyebrow="1. Set up">
-    Install the Miden toolchain with `midenup`.
+    Set up the CLI, native Rust host or TypeScript client.
   </Card>
   <Card title="CLI basics" href="./setup/cli-basics" eyebrow="2. CLI">
     Essential Miden CLI commands — create and fund your wallet.
@@ -41,6 +41,6 @@ Before creating or funding an account, [choose your network](../tools/network.md
     Query account storage data and interact with deployed smart contracts.
   </Card>
   <Card title="Your first smart contract" href="./your-first-smart-contract" eyebrow="6. Build">
-    Build, test, and deploy a smart contract on Miden using Rust.
+    Build a MASM counter and increment note, then test and deploy them with Rust.
   </Card>
 </CardGrid>

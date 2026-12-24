@@ -1,54 +1,45 @@
 ---
 sidebar_position: 2
 title: Create Your Project
-description: Set up a new Miden project and understand the counter contract implementation.
+description: Assemble the counter account and increment note, then trace their storage and calls in Miden Assembly.
 ---
 
-In this section, you'll set up a new Miden project and understand the structure and implementation of both the counter account contract and increment note script.
+The project contains two Miden Assembly libraries. The first defines procedures that belong to an account. The second runs as a note script and calls those procedures on the account consuming the note.
 
 ## Setting Up Your Project
 
-Use the [Rust project setup](../setup/installation.md#rust-project), naming the project `counter-project`. If you already downloaded the template, run these commands from the directory containing `project-template/`:
-
-```bash title=">_ Terminal"
-miden +0.17.0 new --template-path ./project-template counter-project
-cd counter-project
-```
-
-This creates a workspace with the following structure:
+Follow the [Rust project setup](../setup/installation.md#rust-project) to clone the MASM template into a new `counter-project/` directory. If you already created it, start at its root. Check that you have these sources.
 
 ```text
 counter-project/
-├── contracts/                   # Each contract as individual crate
-│   ├── rust-toolchain.toml      # Guest Rust toolchain
-│   ├── counter-account/         # Example: Counter account contract
-│   │   ├── miden-project.toml   # Miden package manifest
-│   │   └── src/lib.rs
-│   └── increment-note/          # Example: Increment note contract
-│       ├── miden-project.toml   # Miden package manifest
-│       └── src/lib.rs
-├── integration/                 # Integration crate (scripts + tests)
+├── contracts/
+│   ├── counter-account/
+│   │   ├── miden-project.toml
+│   │   └── counter_account.masm
+│   └── increment-note/
+│       ├── miden-project.toml
+│       └── increment_note.masm
+├── integration/
+│   ├── Cargo.toml
 │   ├── src/
-│   │   ├── bin/                 # Rust binaries for onchain interactions
-│   │   ├── funding.rs           # Native fee funding
+│   │   ├── bin/
+│   │   │   ├── assemble.rs
+│   │   │   └── increment_count.rs
+│   │   ├── funding.rs
+│   │   ├── helpers.rs
 │   │   ├── lib.rs
-│   │   └── helpers.rs           # Temporary helper file
-│   └── tests/                   # Test files
-├── Cargo.toml                   # Workspace root
-├── miden-toolchain.toml         # Contract compiler toolchain
-└── rust-toolchain.toml          # Rust toolchain specification
+│   │   └── packages.rs
+│   └── tests/counter_test.rs
+├── Cargo.lock
+├── Cargo.toml
+└── rust-toolchain.toml
 ```
 
-The project follows Miden's design philosophy of clean separation:
-
-- **`contracts/`**: Your primary working directory for writing Miden smart contract code
-- **`integration/`**: All onchain interactions, deployment scripts, and tests
-
-Each contract is organized as its own individual crate, providing independent versioning, dependencies, and clear isolation between different contracts. Each contract crate also includes a `miden-project.toml` file next to `Cargo.toml`; the Miden compiler uses it to identify the project kind, WIT namespace, and compiled package dependencies.
+Open `contracts/` to edit the code the VM will execute. Open `integration/` to change how the host assembles, initializes, deploys or tests that code.
 
 ### Project Manifests
 
-The Miden-specific manifest is required for account components, notes, and transaction scripts. The counter account manifest identifies the exported account component interface:
+Each `miden-project.toml` names a package and tells the assembler which MASM file to read. The account exports procedures under the namespace `counter_account::counter_contract`.
 
 ```toml title="contracts/counter-account/miden-project.toml"
 [package]
@@ -56,22 +47,16 @@ name = "counter-account"
 version = "0.1.0"
 
 [lib]
+path = "counter_account.masm"
 kind = "account-component"
-# Full `miden:<package>/<interface>@<version>` id. The interface segment is the
-# kebab-cased component trait name (`CounterContract` -> `counter-contract`).
-namespace = "miden:counter-account/counter-contract@0.1.0"
-path = "src/lib.rs"
+namespace = "counter_account::counter_contract"
 
 [dependencies]
-miden-core = "*"
-miden-protocol = "*"
-
-[package.metadata.miden]
-supported-types = ["RegularAccountImmutableCode"]
+miden-core = { version = "0.36", linkage = "dynamic" }
+miden-protocol = { version = "0.17.2", linkage = "dynamic" }
 ```
 
-The increment note depends on the counter account package and the generated WIT
-that describes its callable interface:
+The version numbers in this manifest refer to MASM libraries. The native host uses the crates in `Cargo.lock`. For example, `miden-protocol` crate 0.19.0 supplies the MASM library version 0.17.2. The host puts core, protocol and the transaction kernel into an in-memory registry.
 
 ```toml title="contracts/increment-note/miden-project.toml"
 [package]
@@ -79,265 +64,160 @@ name = "increment-note"
 version = "0.1.0"
 
 [lib]
+path = "increment_note.masm"
 kind = "note"
-# Notes export a package-derived interface (`miden-<package>`), matching the `#[note]` macro.
-namespace = "miden:increment-note/miden-increment-note@0.1.0"
-path = "src/lib.rs"
+namespace = "increment_note"
 
 [dependencies]
-miden-core = "*"
-miden-protocol = "*"
-counter-account = { path = "../counter-account" }
-
+counter-account = { path = "../counter-account", version = "=0.1.0", linkage = "dynamic" }
 ```
 
-Build the contracts with `miden build` in dependency order, as shown below.
-Building the account first produces both its `.masp` package and the generated
-WIT consumed by the note's `#[account(...)]` wrapper. Plain `cargo check`,
-`cargo build`, and IDE analysis do not automatically build or stage those
-cross-component dependencies in the published SDK.
+The relative path lets Miden Verify build the note directly from the account source. The Rust host registers the account package with its storage schema before assembling the note. With dynamic linkage, the assembler records the component dependency and the roots of the procedures the note calls. At execution time the account must provide those procedures. The version alone cannot establish that two packages belong together.
 
 ## Building Your Contracts
 
-From the workspace root, build the account first, then the note:
+Run the assembler from the workspace root.
 
 ```bash title=">_ Terminal"
-# Build the counter account contract
-cd contracts/counter-account
-miden build --release
-
-# Build the increment note contract
-cd ../increment-note
-miden build --release
-cd ../..
+cargo run --release --locked --bin assemble
 ```
 
-This compiles the Rust contract code into a Miden package (`.masp` file), making it ready for deployment and interaction.
+Cargo builds the native host. In `integration/src/packages.rs`, `CounterPackages::build()` performs the following steps.
+
+1. Assemble the account from its manifest and MASM source.
+2. Attach the storage schema that the Rust client uses to initialize the map. This metadata contributes to the package's dependency commitment.
+3. Register the complete account package, then assemble the note against it.
+4. Write the two files, read them back and check the note's dependency against the account package.
+
+```text
+contracts/target/counter-account.masp
+contracts/target/increment-note.masp
+```
+
+The command prints both package paths and the note script root. The root identifies the script shared by all increment notes. Each note also has a serial number, so two notes with the same script can have different IDs. Keep both packages together when handing them to a client.
+
+:::tip If assembly fails
+Check the `[lib]` paths, the namespace in the note's `use` statement and the versions in both manifests. Run the assembler again after changing either source. If an older account has different procedure roots, deploy the matching component before using the new note.
+:::
 
 ## Understanding the Counter Account Contract
 
-Let's examine the counter account contract that comes with the project template. Open `contracts/counter-account/src/lib.rs`:
+```text title="contracts/counter-account/counter_account.masm"
+use miden::core::sys
+use miden::protocol::active_account
+use miden::protocol::native_account
 
-```rust title="contracts/counter-account/src/lib.rs"
-// Do not link against libstd (i.e. anything defined in `std::`)
-#![no_std]
-#![feature(alloc_error_handler)]
+const COUNT_MAP = word("counter_account::counter_contract::count_map")
+const COUNT_KEY = [0, 0, 0, 1]
 
-// However, we could still use some standard library types while
-// remaining no-std compatible, if we uncommented the following lines:
-//
-// extern crate alloc;
+#! Read the scalar word at the key shared with the Rust and Web clients.
+#! Inputs:  []
+#! Outputs: [count, 0, 0, 0]
+proc read_count
+    push.COUNT_KEY push.COUNT_MAP[0..2]
+    # => [slot_id_suffix, slot_id_prefix, COUNT_KEY]
+    exec.active_account::get_map_item
+end
 
-use miden::{component, component_storage, felt, Felt, StorageMap, Word};
+#! Return the current count, or zero for an empty entry.
+#! Inputs:  [pad(16)]
+#! Outputs: [count, pad(15)]
+@account_procedure
+pub proc get_count() -> felt
+    exec.read_count
+    exec.sys::truncate_stack
+end
 
-/// Storage layout for the counter example.
-#[component_storage]
-struct CounterContractStorage {
-    /// Storage map holding the counter value.
-    #[storage(description = "counter contract storage map")]
-    count_map: StorageMap<Word, Felt>,
-}
+#! Add one in the field and return the stored count.
+#! Inputs:  [pad(16)]
+#! Outputs: [count, pad(15)]
+@account_procedure
+pub proc increment_count() -> felt
+    exec.read_count add.1
+    # Keep the new scalar below the word consumed by set_map_item.
+    dup.0 movdn.4
+    # => [count, 0, 0, 0, count, pad(16)]
 
-/// API of the counter contract account component.
-#[component]
-trait CounterContract {
-    /// Returns the current counter value stored in the contract's storage map.
-    #[account_procedure]
-    fn get_count(&self) -> Felt;
-    /// Increments the counter value stored in the contract's storage map by one.
-    #[account_procedure]
-    fn increment_count(&mut self) -> Felt;
-}
+    push.COUNT_KEY push.COUNT_MAP[0..2]
+    exec.native_account::set_map_item
+    # => [OLD_VALUE, count, pad(16)]
 
-#[component]
-impl CounterContract for CounterContractStorage {
-    fn get_count(&self) -> Felt {
-        // Define a fixed key for the counter value within the map
-        let key = Word::new([felt!(0), felt!(0), felt!(0), felt!(1)]);
-        // Read the value associated with the key from the storage map
-        self.count_map.get(key)
-    }
-
-    fn increment_count(&mut self) -> Felt {
-        // Define the same fixed key
-        let key = Word::new([felt!(0), felt!(0), felt!(0), felt!(1)]);
-        // Read the current value
-        let current_value: Felt = self.count_map.get(key);
-        // Increment the value by one
-        let new_value = current_value + felt!(1);
-        // Write the new value back to the storage map
-        self.count_map.set(key, new_value);
-        new_value
-    }
-}
+    dropw exec.sys::truncate_stack
+end
 ```
 
 ### Counter Contract Walkthrough
 
-#### No-std Environment
-
-```rust
-#![no_std]
-```
-
-Miden contracts run in a `no_std` environment, meaning they don't link against Rust's standard library. This is essential for blockchain execution where contracts need to be deterministic and lightweight.
-
-#### Miden Library Imports
-
-```rust
-use miden::{component, component_storage, felt, Felt, StorageMap, Word};
-```
-
-These imports provide:
-
-- **`component`**: Macro for defining contract components
-- **`component_storage`**: Macro for defining a component's storage struct
-- **`felt`**: Macro for creating `Felt` literals (e.g., `felt!(1)`)
-- **`Felt`/`Word`**: Miden's native field element and word types
-- **`StorageMap`**: Key-value storage within account storage slots
-
-:::note[`felt` vs `Felt`]
-`Felt` is the field element type representing values in the Goldilocks prime field (p = 2^64 - 2^32 + 1). `felt!(1)` creates a `Felt` from an integer literal. A literal outside the field range causes a panic when evaluated. For runtime values, use the fallible `Felt::new(value)` and handle its `Result`.
-:::
-
-#### Contract Structure Definition
-
-```rust
-#[component_storage]
-struct CounterContractStorage {
-    /// Storage map holding the counter value.
-    #[storage(description = "counter contract storage map")]
-    count_map: StorageMap<Word, Felt>,
-}
-
-#[component]
-trait CounterContract {
-    /// Returns the current counter value stored in the contract's storage map.
-    #[account_procedure]
-    fn get_count(&self) -> Felt;
-    /// Increments the counter value stored in the contract's storage map by one.
-    #[account_procedure]
-    fn increment_count(&mut self) -> Felt;
-}
-```
-
-The `#[component_storage]` attribute marks the storage struct for this Miden [Account component](/reference/protocol/account), while the `#[component]` trait defines the component's interface. Every callable trait method must carry `#[account_procedure]`; an unmarked method is not exported. The `count_map` field is a `StorageMap` stored in a named storage slot of the account. Storage slots are identified by name rather than explicit index numbers — the slot name is derived automatically from the component's manifest namespace and field name (e.g., `counter_account::counter_contract::count_map`).
-
-**Important**: Miden account storage is organized into named slots. Each slot holds either a single typed value or a key-value map. Here, `StorageMap<Word, Felt>` provides typed access to a map-backed slot, converting its keys and values to and from `Word`. Each `Word` consists of four field elements (`Felt`), and each `Felt` belongs to the Goldilocks prime field and is represented using 64 bits.
-
-#### Contract Implementation
-
-```rust
-impl CounterContract for CounterContractStorage {
-    // Function implementations...
-}
-```
-
-The `CounterContract` trait defines the external interface that other contracts and notes can call. The `impl CounterContract for CounterContractStorage` block provides the behavior over the component's storage.
-
 #### Storage Key Strategy
 
-```rust
-let key = Word::new([felt!(0), felt!(0), felt!(0), felt!(1)]);
+The component uses a storage map with word keys and field element values. A word holds four field elements. The host creates the map using this schema.
+
+```rust title="integration/src/packages.rs"
+let map = StorageSlotSchema::map(
+    "Counter by key",
+    SchemaType::native_word(),
+    SchemaType::native_felt(),
+);
 ```
 
-Both functions in the counter contract use the same fixed key `[0, 0, 0, 1]` to store and retrieve the counter value within the storage map. This demonstrates a simple but effective storage pattern.
+The string in `word("counter_account::counter_contract::count_map")` must match `counter_storage_slot()` in `helpers.rs`. The first two elements of the hash identify the slot. The key selects one entry within that map.
+
+| Quantity | Value |
+| --- | --- |
+| Key in MASM, Rust and TypeScript | `[0, 0, 0, 1]` |
+| Initial entry | `[0, 0, 0, 0]` |
+| Entry after one increment | `[1, 0, 0, 0]` |
+
+Stack diagrams put the top item first. When you push a word constant, the assembler puts element zero on top. The client therefore passes the same four elements as `COUNT_KEY`. Reversing them would select a different entry. A zero value has the same representation as an empty map entry.
+
+#### Reading the map
+
+The private `read_count` helper pushes the key and then the two elements of the slot ID. `exec.active_account::get_map_item` consumes those arguments and leaves the value word. The count is on top.
+
+`@account_procedure` marks the public procedures that other programs may call. `get_count` executes the helper in the current context. An account `call` replaces 16 stack elements with 16 results. `exec.sys::truncate_stack` restores that depth, leaving the scalar result on top. `pad(15)` represents the remaining unused elements.
+
+#### Updating the map
+
+`increment_count` adds one to the first element using field arithmetic. `dup.0 movdn.4` keeps a copy below the word being written. The procedure pushes the same key and slot ID, then calls `native_account::set_map_item` in the account context. This returns the **old** word. Dropping it exposes the new count kept below the word.
 
 ## Understanding the Increment Note Script
 
-Now let's examine the increment note script at `contracts/increment-note/src/lib.rs`:
+```text title="contracts/increment-note/increment_note.masm"
+use counter_account::counter_contract
 
-```rust title="contracts/increment-note/src/lib.rs"
-// Do not link against libstd (i.e. anything defined in `std::`)
-#![no_std]
-#![feature(alloc_error_handler)]
+const ERR_INCREMENT = "increment_count must return the next count"
+const ERR_STORAGE = "get_count must return the updated count"
 
-// However, we could still use some standard library types while
-// remaining no-std compatible, if we uncommented the following lines:
-//
-// extern crate alloc;
-// use alloc::vec::Vec;
+#! Consume this note on a counter account. Check both the return value
+#! and the new map entry against the count observed before the write.
+#! Inputs:  []
+#! Outputs: []
+@note_script
+@locals(1)
+pub proc main()
+    call.counter_contract::get_count
+    add.1 loc_store.0
+    # The next call replaces the top 16 elements. Local 0 holds the expected count.
 
-use miden::*;
+    call.counter_contract::increment_count
+    loc_load.0 assert_eq.err=ERR_INCREMENT
 
-/// Native account of the note: exposes the `counter-contract` component methods gathered from the `counter-contract` package.
-#[account(counter_account::CounterContract)]
-pub struct Wallet;
-
-#[note]
-struct IncrementNote;
-
-#[note]
-impl IncrementNote {
-    #[note_script]
-    fn run(self, _arg: Word, account: &mut Wallet) {
-        let initial_value = account.get_count();
-        account.increment_count();
-        let expected_value = initial_value + Felt::from_u32(1);
-        let final_value = account.get_count();
-        assert_eq(final_value, expected_value);
-    }
-}
+    call.counter_contract::get_count
+    loc_load.0 assert_eq.err=ERR_STORAGE
+end
 ```
 
 ### Increment Note Script Walkthrough
 
-#### No-std Setup
+The note imports the account namespace. Its single `@note_script` entry point takes no user inputs. The host supplies a public note with tag zero, no assets and empty note storage.
 
-Like the account contract, the note script uses `#![no_std]` and enables the `alloc_error_handler` language feature.
+1. `call.counter_contract::get_count` enters the consuming account and returns the current value.
+2. `add.1 loc_store.0` saves the expected count in the local reserved by `@locals(1)`. The next call can replace the top 16 stack elements without losing it.
+3. `call.counter_contract::increment_count` writes the new count. The first assertion checks its return value.
+4. The final call reads the map again. If it differs from the saved value, the second assertion fails and the transaction cannot commit.
 
-#### Miden Imports
-
-```rust
-use miden::*;
-```
-
-The note script glob-imports the `miden` prelude: the `#[note]` and `#[account]` macros, the basic field/word types (`Felt`, `Word`), and free functions such as `assert_eq`. Listing the imports individually is easy to get wrong — `assert_eq` here is a function from the prelude, not Rust's `assert_eq!` macro, so omitting it fails to compile.
-
-#### Note Script Structure
-
-Note scripts use a struct-based pattern. The `#[note]` attribute on both the struct and `impl` block marks this as a Miden note script component:
-
-```rust
-#[note]
-struct IncrementNote;
-
-#[note]
-impl IncrementNote {
-    #[note_script]
-    fn run(self, _arg: Word, account: &mut Wallet) { ... }
-}
-```
-
-The struct definition (`IncrementNote`) provides a named type for the note script. Unlike account contracts, note scripts don't store persistent data — the struct serves as the entry point container. The `Wallet` type is declared with `#[account(counter_account::CounterContract)]`, which binds the note to the counter account interface generated from `miden-project.toml`.
-
-Learn more about [note scripts in the Miden documentation](/reference/protocol/note/).
-
-#### The Note Script Function
-
-```rust
-#[note_script]
-fn run(self, _arg: Word, account: &mut Wallet) {
-    let initial_value = account.get_count();
-    account.increment_count();
-    let expected_value = initial_value + Felt::from_u32(1);
-    let final_value = account.get_count();
-    assert_eq(final_value, expected_value);
-}
-```
-
-The `#[note_script]` attribute marks this method as the entry point for note execution. The `self` parameter is required for methods in the `impl` block. The function:
-
-1. **Gets the initial counter value** using the bound counter account interface
-2. **Calls increment_count()** to increment the counter on the target account
-3. **Verifies the operation succeeded** by checking the final value matches expectations
-
-This demonstrates how note scripts interact with account contracts through their public interfaces, calling functions to change state.
-
-The counter example demonstrates a complete interaction pattern: the account contract manages persistent state, while the note script provides a mechanism to trigger state changes through note consumption.
+Using `call` here gives the procedure the account context required to write storage. The note cannot update the map directly. Publishing it leaves the count unchanged until the counter consumes it.
 
 ## Next Steps
 
-Now that you understand the contract code structure, let's move on to [deploying your contract](./deploy) and learn how the integration folder enables interaction with your contracts on the Miden network.
-
----
+[Deploy Your Contract](./deploy.md) to a local network or [Test Your Contract](./test.md) on MockChain.

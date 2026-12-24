@@ -20,8 +20,8 @@ If the Web check reports missing pointers, follow the [installed-initializer rep
 
 | Stage | Evidence to keep |
 | --- | --- |
-| Contract build | Both packages rebuilt with the pinned compiler; format and consumer paths checked |
-| MockChain | The relevant test ran and asserted the committed counter value |
+| Contract build | Both MASM packages rebuilt with the locked host, dependency commitment and consumer paths checked |
+| MockChain | Wallet rejection and committed counts 0, 1 and 2 |
 | Local node | Fresh state, publication and consumption commitments, final assertion, report and component logs |
 | Frontend | Unit tests, typecheck/build, and the exact packages loaded by the app |
 | Browser | Correct chain/account, initial count, transaction/note IDs, commitments, and updated count |

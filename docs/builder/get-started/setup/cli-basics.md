@@ -159,11 +159,7 @@ miden +testnet client import <FUNDING_NOTE_FILE>
 
 ## Create a New Project
 
-If you already created a project during [installation](./installation.md) (e.g., `my-test-project`), you can continue using it. Otherwise, create a new one:
-
-**Rust Workspace:**
-
-Follow the [Rust project setup](./installation.md#rust-project) to create a workspace with the matching client and contract toolchains.
+The CLI manages wallets and transactions. To build the counter, use the [Rust project setup](./installation.md#rust-project) to get the MASM sources and native host. If you already created `counter-project/`, continue with [Create Your Project](../your-first-smart-contract/create.md).
 
 **Vite Frontend Project:**
 

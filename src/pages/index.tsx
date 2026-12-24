@@ -5,12 +5,6 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import {useDocsPreferredVersion, useVersions} from '@docusaurus/plugin-content-docs/client';
 import styles from './index.module.css';
 
-const milestones = [
-  {title: 'Set up', detail: 'Install the toolchain and check your environment.', path: '/builder/get-started/setup/installation'},
-  {title: 'Write', detail: 'Create a Rust project and define your counter account.', path: '/builder/get-started/your-first-smart-contract/create'},
-  {title: 'Test', detail: 'Validate the contract locally before submitting a transaction.', path: '/builder/get-started/your-first-smart-contract/test'},
-  {title: 'Deploy', detail: 'Deploy your account and inspect the resulting transaction.', path: '/builder/get-started/your-first-smart-contract/deploy'},
-];
 const sdks = [
   ['TypeScript', 'Web SDK', 'Accounts and transactions for your web app.', '/builder/tools/clients/web-client/'],
   ['React', 'React SDK', 'Hooks and components for your application.', '/builder/tools/clients/react-sdk/'],
@@ -22,7 +16,6 @@ const resources = [
   ['Network & tools', 'Endpoints, faucets and developer tools.', '/builder/tools/network'],
   ['Migration guides', 'Update an existing project.', '/builder/migration/'],
 ];
-const command = 'cargo install midenup && midenup init';
 
 const transactionStages = [
   {title: 'Execute', heading: 'Your application changes an account.', description: 'Execute a transaction locally using the account state and input notes.', path: '/reference/protocol/transaction'},
@@ -65,6 +58,15 @@ function Workbench() {
   const stableVersion = availableVersions.find(version => version.isLast)!;
   const selectedVersion = preferredVersion?.name === 'current' ? preferredVersion : stableVersion;
   const current = selectedVersion.name === 'current';
+  const command = current
+    ? 'rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy'
+    : 'cargo install midenup && midenup init';
+  const milestones = [
+    {title: 'Set up', detail: 'Install the toolchain and check your environment.', path: '/builder/get-started/setup/installation'},
+    {title: 'Write', detail: current ? 'Define the counter account and increment note in MASM.' : 'Create a Rust project and define your counter account.', path: '/builder/get-started/your-first-smart-contract/create'},
+    {title: 'Test', detail: 'Validate the contract locally before submitting a transaction.', path: '/builder/get-started/your-first-smart-contract/test'},
+    {title: 'Deploy', detail: 'Deploy your account and inspect the resulting transaction.', path: '/builder/get-started/your-first-smart-contract/deploy'},
+  ];
   const [mode, setMode] = useState<'manual' | 'agent'>('manual');
   const [step, setStep] = useState(0);
   const [status, setStatus] = useState('');
@@ -84,7 +86,7 @@ function Workbench() {
         <div className={styles.intro}>
           <p className={styles.label}>Miden documentation</p>
           <h1 id="hero-title">Build your first <br/>Miden application.</h1>
-          <p className={styles.lead}>Start with a programmable account. Write your contract in Rust, prove transactions locally, and connect your application to the network.</p>
+          <p className={styles.lead}>Start with a programmable account. Write your contract in {current ? 'Miden Assembly' : 'Rust'}, prove transactions locally, and connect your application to the network.</p>
           <div className={styles.actions}>
             <Link className={styles.primary} to={route('/builder/get-started/')}>Start manually</Link>
             <button className={styles.secondary} onClick={() => {selectMode('agent'); document.getElementById('agent-tab')?.focus();}}>Use an agent</button>
@@ -99,11 +101,13 @@ function Workbench() {
           <div className={styles.panelBody}>
             <div className={styles.panelStack}>
               <div id="setup-panel-manual" role="tabpanel" aria-labelledby="manual-tab" aria-hidden={mode !== 'manual'} inert={mode !== 'manual'} className={styles.panelSlot}>
-                <h2>Install the Miden toolchain</h2>
-                <p>Requires Rust and Cargo. Follow the versioned guide to select a compatible toolchain.</p>
+                <h2>{current ? 'Install Rust for the MASM counter' : 'Install the Miden toolchain'}</h2>
+                <p>{current ? 'Use rustup to install the Rust host that assembles and tests your MASM contracts.' : 'Requires Rust and Cargo. Follow the versioned guide to select a compatible toolchain.'}</p>
                 <div className={styles.code}><code>{command}</code><button onClick={() => copy(command)} aria-label="Copy installation command">Copy</button></div>
                 <Link className={styles.guide} to={route('/builder/get-started/setup/installation')}>Read the installation guide <span aria-hidden="true">↗</span></Link>
-                <p className={styles.note}>Check the manager with <code>miden --version</code>, then finish toolchain setup in the guide.</p>
+                <p className={styles.note}>{current
+                  ? <>Check <code>rustc +1.100.1 --version</code>, then set up the counter workspace in the guide.</>
+                  : <>Check the manager with <code>miden --version</code>, then finish toolchain setup in the guide.</>}</p>
                 <div className={styles.nextStep}><Link className={styles.guide} to={route('/builder/get-started/your-first-smart-contract/create')}>Next: create your first contract <span aria-hidden="true">↗</span></Link></div>
               </div>
               <div id="setup-panel-agent" role="tabpanel" aria-labelledby="agent-tab" aria-hidden={mode !== 'agent'} inert={mode !== 'agent'} className={styles.panelSlot}>
