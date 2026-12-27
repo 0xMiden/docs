@@ -6,61 +6,66 @@ description: "Block queries, note commitments, and expiration management with th
 
 # The tx Module
 
-A Miden transaction consumes zero or more input notes and produces state changes plus output notes for a single account. A client or network transaction builder executes the code and proves the result. Submission includes the proof, sealed inputs, and public state updates. The `tx` module provides access to block information, note commitments, and expiration controls. Transaction scripts (`#[tx_script]`) serve as standalone entry points that orchestrate the transaction.
+Use `miden::protocol::tx` to inspect the block a transaction references, read note counts and commitments, or limit how long the transaction remains valid. These procedures run inside the [transaction kernel's execution environment](./introduction.md#the-transaction-context).
 
 ## The `tx` module
 
-```rust
-use miden::{BlockNumber, Word, tx};
+Import the module at the top of your MASM file.
+
+```masm
+use miden::protocol::tx
 ```
+
+The following fragments run inside a procedure. `exec` invokes a procedure in the current context. Stack diagrams put the top element on the left and omit unchanged elements. An uppercase name denotes a word of four field elements.
 
 ### Block information
 
-```rust
-// Transaction reference block number
-let block_num: BlockNumber = tx::get_reference_block_number();
-
-// Reference block commitment (hash of block header)
-let commitment: Word = tx::get_reference_block_commitment();
-
-// Reference block timestamp (seconds since epoch)
-let timestamp: u32 = tx::get_block_timestamp();
+```masm
+exec.tx::get_reference_block_number
+# [block_num]
+exec.tx::get_reference_block_commitment
+# [BLOCK_COMMITMENT, block_num]
+exec.tx::get_block_timestamp
+# [timestamp, BLOCK_COMMITMENT, block_num]
+drop dropw drop
 ```
+
+The number and Unix timestamp in seconds each fit in one `u32`. The commitment identifies the reference block header. The last line discards all three results. To query a particular block, `exec.tx::get_block_commitment` replaces a block number on the stack with its commitment. The number must fit in a `u32` and cannot exceed the reference block number. For an older block the host must also provide the authentication witness.
+
+The executor can choose an older reference block. A timestamp can therefore lag the chain tip, and block timestamps are approximate. Set an expiration delta when the age of the reference matters, for example when reading a price from a foreign account.
 
 ### Note commitments
 
-```rust
-// Commitment over all input notes in this transaction
-let input_commit: Word = tx::get_input_notes_commitment();
-
-// Commitment over all output notes in this transaction
-let output_commit: Word = tx::get_output_notes_commitment();
-
-// Number of input/output notes
-let num_inputs: u32 = tx::get_num_input_notes();
-let num_outputs: u32 = tx::get_num_output_notes();
+```masm
+exec.tx::get_input_notes_commitment
+exec.tx::get_output_notes_commitment
+# [OUTPUT_COMMITMENT, INPUT_COMMITMENT]
+exec.tx::get_num_input_notes
+exec.tx::get_num_output_notes
+# [num_outputs, num_inputs, OUTPUT_COMMITMENT, INPUT_COMMITMENT]
+drop drop dropw dropw
 ```
+
+Each count occupies one element (`u16`). The input count and commitment cover the whole input set, even inside the first note script. The commitment binds each nullifier and, for notes awaiting authentication, the corresponding note ID.
+
+The output commitment covers the details and metadata of each output created so far. Creating an output changes both the count and the commitment. Funding that note changes the commitment again while the count stays the same. Authentication can still add a [fee note](./fees.md) after the transaction script runs.
 
 ### Transaction expiration
 
-Control how long a transaction remains valid:
+`exec.tx::get_expiration_block_delta` pushes one element. Zero means no delta has been set. `exec.tx::update_expiration_block_delta` consumes one element and rejects values outside 1–65,535. The kernel keeps the smallest valid delta requested so far.
 
-```rust
-// Get current expiration delta (in blocks)
-let delta: u16 = tx::get_expiration_block_delta();
-
-// Set a new expiration delta
-tx::update_expiration_block_delta(100);
+```masm
+push.100 exec.tx::update_expiration_block_delta
+push.10 exec.tx::update_expiration_block_delta
+push.50 exec.tx::update_expiration_block_delta
+exec.tx::get_expiration_block_delta
+u32lte.10 assert.err="expiration exceeds ten blocks"
 ```
 
-The expiration delta is measured from the transaction's reference block. A value of `0` means no expiration has been set; updates must be between `1` and `u16::MAX` and can only tighten an existing expiration limit. Creating a network note or invoking a token transfer policy tightens the limit to at most 20 blocks.
+Starting with no limit, the delta becomes 100, then 10. The request for 50 succeeds but leaves 10 in force. With reference block 100, the last permitted inclusion block is 110. An earlier limit of 5 would still apply, which is why the assertion checks an upper bound.
+
+Some standard procedures, including the basic transfer allowlist and blocklist policies, call `miden::standards::expiration::apply_default` to cap the delta at 20 blocks. Other procedures can request tighter limits.
 
 ## Transaction scripts
 
-Transaction scripts use the `#[tx_script]` macro to define a top-level entry point for the transaction. See [Transaction Scripts](./transaction-scripts) for the full `#[tx_script]` API and examples.
-
-For signature verification using the transaction context, see [Authentication](../accounts/authentication). For time-based patterns using `tx::get_reference_block_number()`, see [Patterns — Rate limiting](../patterns#rate-limiting).
-
-:::info API Reference
-Full API docs on docs.rs: [`miden::tx`](https://docs.rs/miden/latest/miden/tx/)
-:::
+[Transaction Scripts](./transaction-scripts.md) shows how a script calls a wallet. For a runnable test of expiration, see [MASM Transaction Scripts](../masm/transaction-scripts.md). For account-level checks, see [Authentication](../accounts/authentication.md) and [Rate limiting](../patterns.md#rate-limiting).
