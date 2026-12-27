@@ -1,67 +1,79 @@
 ---
 sidebar_position: 2
 title: "Debugging Guide"
-description: "Learn how to debug Miden Rust contracts using debug output and assertions."
+description: "Trace the MASM operand stack, reproduce a failing assertion in MockChain and check a Miden Bank withdrawal."
 ---
 
 # Debugging Guide
 
-Miden supports [interactive DAP debugging](../../tools/clients/rust-client/debugging).
-Use assertions to check values during execution and `miden::println!` markers to trace paths
-when running with a debugger host that renders them.
+Find the first instruction where the stack differs from what you expected. Start with the same account, notes and arguments on MockChain. If the script fails to assemble, fix that error first. No instruction has run yet.
 
-## Printing Debug Markers
+## Inspecting the Stack {#printing-debug-markers}
 
-Use a literal or string expression to mark the path taken through a contract:
+Run the two tests from [Debugging MASM](../../smart-contracts/masm/debugging) in the docs repository's `tests/masm/transaction-lab` directory. The lockfile pins the VM to 0.36.7 and the transaction crates to 0.19.0.
 
-```rust
-miden::println!("entered withdraw");
-
-if balance == felt!(0) {
-    miden::println!("balance is empty");
-}
+```bash
+cargo +1.98.1 test --locked --test debugging -- --nocapture
 ```
 
-`miden::println!` accepts string literals and expressions. It also supports Rust-style formatting
-arguments, such as `miden::println!("balance: {}", balance)`. Formatted output requires
-`extern crate alloc` and a configured global allocator; literal markers don't allocate.
+Both tests should pass. The first checks that the assembler rejects `pus.10` and accepts `push.10`. The second runs this transaction script, catches the expected failure and runs a repair.
 
-:::note Where Rust markers appear
-With the `miden` 0.15 guest SDK, `miden::println!` emits a `readonly::miden_debug::println` event.
-The normal Rust client and MockChain transaction executors ignore that event. Attaching a DAP
-client preserves the transaction host's handlers, so the live DAP connection alone does not
-make these messages appear.
+```masm
+use miden::core::debug
+@transaction_script
+pub proc main
+    dropw
+    push.10
+    exec.debug::print_stack
+    eq.11 assert.err="expected expiry delta 11"
+end
+```
 
-The `miden-debug` local execution and replay host handles these events. For a transaction,
-[record a DAP session and replay it](../../tools/clients/rust-client/debugging#recording-a-session-for-offline-replay)
-to inspect the markers in the debugger's output. MASM's
-[`miden::core::debug` printers](../../tools/clients/rust-client/debug-output) use separate events
-that the normal transaction executor prints by default.
-:::
+`dropw` discards the argument word. The [stack printer](../../tools/clients/rust-client/debug-output) emits an event without consuming the value you want to inspect. MockChain's transaction host prints the stack, and `--nocapture` makes the output visible during the test. Look for index 0, the top of the stack. The step number can change.
+
+```text
+├──  0: 10
+├──  1: 0
+```
+
+For the variations below, copy the script into the [`case.masm` test in Common Pitfalls](./pitfalls). Leave `tests/debugging.rs` intact. Its test expects the first execution to fail and repairs the script by replacing the text `eq.11`.
+
+To trace a branch, replace the unconditional printer in your copy with these instructions. The condition consumes a copy of the value, so the original remains available for the comparison.
+
+```masm
+dup eq.0
+if.true
+    exec.debug::print_stack
+end
+```
+
+Run with `push.10` and `eq.10`. The branch stays silent. Change both to `push.0` and `eq.0` to see the stack with zero on top.
 
 ## Using assert_eq
 
-The `assert_eq` function compares two `Felt` values and fails if they differ:
+In the original failing script, `eq.11` consumes 10 and leaves 0 (false). The next instruction consumes that flag and aborts execution. Look for the message attached to the assertion.
 
-```rust
-use miden::*;
-
-// Check if a value equals an expected value
-assert_eq(actual_value, expected_value);
+```text
+assertion failed with error message: expected expiry delta 11
 ```
 
-:::note
-`assert_eq` is a **function**, not a macro. Use `assert_eq(a, b)` without the exclamation mark.
-:::
+The original test changes `eq.11` to `eq.10` and reassembles the script. To keep the value after checking it, restore `push.10` in your copy and replace the entire comparison and assertion line with the following instructions. The original 10 stays on the stack until the final `drop`.
+
+```masm
+dup push.10 assert_eq.err="unexpected delta"
+# [10, ...]
+drop
+```
+
+`assert_eq` compares and consumes two field elements. Use `assert_eqw` to compare and consume two entire words, as in the [P2ID script root check](./pitfalls#p2id-script-root).
 
 ## Narrowing Down Failures
 
-Execution errors include source diagnostics when debug information is available. Combine those
-diagnostics with markers and assertions to isolate the failing operation:
+1. Share a `DefaultSourceManager` between `CodeBuilder::with_source_manager` and the transaction builder's `.with_source_manager`. Keep the script package's debug information so the executor can report the source location and assertion message.
+2. Print the stack immediately before and after the suspect call. Compare it with the procedure's input and output comments. If the second print is missing, look for the first error inside the call.
+3. Assert the exact value at that boundary. In the native test, check the specific error message so an unrelated failure cannot make the test pass. Rerun the repaired case against the same starting state.
 
-1. Place `miden::println!` markers before and after the code you suspect.
-2. Add an `assert_eq` for the value the code expects.
-3. Run with a debugger host that renders Rust markers and inspect the last marker and any assertion failure.
+For breakpoints and stepping, use [interactive DAP debugging](../../tools/clients/rust-client/debugging). You can also [record a session for offline replay](../../tools/clients/rust-client/debugging#recording-a-session-for-offline-replay).
 
 ### Example
 
@@ -73,11 +85,13 @@ eq.500 assert.err="unexpected ledger balance"
 dropw dropw drop
 ```
 
-Run `cargo test --locked -p integration --test flows -- --nocapture` in the Part 8 lab. Change the expected amount in `check_ledger` from 500 to 501 to trigger the assertion, then restore 500. If the check fails with 500, compare the account ID limbs and the encoded asset ID against the native map key before investigating the subtraction.
+Pushing the depositor and asset raises the stack depth from 16 to 26. The [account call](./pitfalls#exported-procedure-argument-limit-4-words) replaces the top 16 elements and preserves the depth. The comparison and assertion consume the balance. Then `dropw dropw drop` removes nine more elements to restore the depth to 16.
+
+Run `cargo test --locked -p integration --test flows -- --nocapture` in the Part 8 lab. The deposit credited 1,000 units and the withdrawal debited 500. In `integration/tests/flows.rs`, change only the expected amount passed to `check_ledger` from 500 to 501. Rerun the test and look for `unexpected ledger balance`. Restore 500 and check that both public and private payments pass.
+
+If the check fails with 500, insert `exec.debug::print_stack` just after the getter and import `miden::core::debug` in the script. A zero at index 0 can mean a missing entry. Compare the account ID limbs and the encoded asset ID with the [native map key](./pitfalls#storage-map-key-consistency) before investigating the subtraction.
 
 ## Limitations
 
-- `assert_eq` only works with `Felt` values
-- `miden::println!` emits an event and adds execution work even when the host ignores it; remove debug-only calls
-  from release code
-- Remove only diagnostic assertions; keep assertions that enforce contract invariants
+- A printer needs a host that handles its event. It adds execution work and can expose values in logs. Use synthetic data and remove temporary printers after diagnosis.
+- Remove checks for test-specific values such as 500. Keep assertions that enforce contract rules, including the bank's balance check before a withdrawal.
