@@ -6,179 +6,140 @@ description: "Miden's execution model, account structure, note system, and trans
 
 # What is a Miden Smart Contract
 
-:::info Concepts apply to both authoring paths
-This page describes Miden's execution model — accounts, notes, transactions, and lifecycle. The concepts apply regardless of whether you author contracts in MASM (the mainnet path) or the Rust SDK (in active development). Code examples on this page use Rust; for the MASM path, see [MASM Smart Contracts](./masm/).
-:::
+A Miden smart contract is code that runs in the Miden VM. A wallet, for example, is an account with procedures for receiving and spending assets. A payment note carries its own script that decides which account can claim those assets. Both programs run when the recipient consumes the note.
 
-Miden is a zero-knowledge layer 2 where transactions execute on the client and only a cryptographic proof is submitted to the network. Every entity — wallets, contracts, faucets — is an account with code, storage, a vault, and a nonce. Assets move between accounts through notes, which act as programmable UTXOs. This page describes the execution model, account structure, note system, and transaction lifecycle. For a hands-on walkthrough, see the [Miden Bank Tutorial](../tutorials/miden-bank/).
+Write the procedures and scripts in **Miden Assembly (MASM)**. The [Quick Start](../get-started/your-first-smart-contract/index.md) pairs a counter account with a note that increments it. [Miden Bank](../tutorials/miden-bank/) uses the same model for deposits and withdrawals.
 
 ## What makes Miden different
 
-On Ethereum, smart contracts execute on every node. On Miden, **transactions execute locally on the client** — and only a cryptographic proof is submitted to the network.
+[Ethereum full nodes](https://ethereum.org/developers/docs/nodes-and-clients/) execute the transactions in each block. Miden is a zero-knowledge layer 2 where your client can execute a transaction and generate the proof locally. The network checks that proof and the public transaction data before accepting the update.
 
-This means:
+Each transaction has one **native account**. That is the only account whose state the transaction can change.
 
-- **Privacy by default** — The network sees the proof, not the inputs
-- **Parallel execution** — Transactions don't compete for block space
-- **Lower fees** — No gas wars; proofs are cheap to verify
-- **Client-side proving** — Your machine generates the ZK proof
+- **Privacy.** A private account can keep its code, storage and vault offchain. The network tracks a commitment to its state. Public accounts publish their state.
+- **Parallel execution.** Clients can execute transactions on independent accounts at the same time. Updates to the same account must agree on the order of its states.
+- **Verification.** The network can verify a proof without repeating the full computation. The transaction still has to meet the network's [fee requirements](./transactions/fees.md).
 
 ## The compilation pipeline
 
-Miden runs **MASM** (Miden Assembly) — the VM's native instruction set. There are two authoring paths that produce it:
+MASM is the Miden VM's assembly language. In the counter project, you write the account procedures and the note script in MASM. A native Rust program on the host reads each `miden-project.toml`, resolves the declared dependencies and assembles the corresponding `.masm` file directly.
 
-**MASM directly** (the supported mainnet path):
-
-```
-MASM → ZK Circuit → Proof
-```
-
-You write MASM directly and build it into a `.masp` package (Miden Assembly Package). This is what mainnet supports for production today. See [MASM Smart Contracts](./masm/).
-
-**Rust** (in active development):
-
-```
-Rust → Wasm → MASM → ZK Circuit → Proof
+```text
+counter_account.masm  →  counter-account.masp  →  account procedures
+increment_note.masm   →  increment-note.masp   →  note script
 ```
 
-The Miden compiler (`cargo-miden`) compiles your `#![no_std]` Rust to WebAssembly, then translates it to MASM. The output is the same `.masp` package, so both paths share the same execution model and the same [Miden Standards](./standards/) library.
+A Miden Assembly Package (`.masp`) carries assembled code, a manifest of exports and dependencies, and any attached metadata. The host adds the counter's storage schema to the account package before it registers that package and assembles the note. The note can then refer to the exact procedures it needs.
 
-When a transaction executes, the Miden VM runs the MASM and produces a zero-knowledge proof of correct execution. The output of `cargo miden build` (Rust) or the MASM build tooling is a `.masp` file containing the compiled MASM and metadata.
+These two packages are libraries. The client uses them to construct the account and the note. During a transaction the VM runs the transaction kernel, which invokes the relevant scripts and account code. A [standalone MASM program](./masm/first-project.md) with a `begin … end` entry point can run in the VM without that transaction context.
 
 ## The account model
 
-Every entity on Miden is an **account**. Accounts are smart contracts — even user wallets.
+Every wallet, application and token issuer is an **account**. Each has four parts.
 
-An account has four parts:
-
-| Part | Description |
-|------|-------------|
-| **Code** | One or more components that define the account's behavior |
-| **Storage** | Persistent state — up to 255 slots of `Value` or `StorageMap` |
-| **Vault** | The assets (fungible and non-fungible) the account holds |
-| **Nonce** | A counter that increments with every state change (replay protection) |
+| Part | Purpose |
+| --- | --- |
+| **Code** | Components define the procedures that the account exposes. |
+| **Storage** | Up to 255 named slots hold individual values or maps. |
+| **Vault** | The account holds fungible and non-fungible assets here. |
+| **Nonce** | A counter distinguishes successive account states and helps prevent replay. |
 
 ### Components
 
-Components are reusable code modules attached to accounts. Think of them as **traits or mixins**, not monolithic contracts. An account can have multiple components.
+A **component** is a reusable module that defines a set of procedures and any storage slots they need. You can install the same component on many accounts. Each account keeps its own state.
 
-```rust
-use miden::{component, component_storage, Asset};
+A wallet can combine a component that handles assets with a separate component that authenticates transactions. Here is how the standard wallet receives an asset.
 
-#[component_storage]
-struct MyWalletStorage;
+```masm
+use {Asset} from miden::protocol::types
+use miden::protocol::native_account
 
-#[component]
-trait MyWallet {
-    #[account_procedure]
-    fn receive_asset(&mut self, asset: Asset);
-}
-
-#[component]
-impl MyWallet for MyWalletStorage {
-    fn receive_asset(&mut self, asset: Asset) {
-        self.add_asset(asset);
-    }
-}
+# Inputs:  [ASSET_ID, ASSET_VALUE, pad(8)]
+# Outputs: [pad(16)]
+@account_procedure
+pub proc receive_asset(asset: Asset)
+    exec.native_account::add_asset
+    dropw
+end
 ```
 
-Each component defines its own storage layout and public methods. In the Rust SDK, storage lives on a `#[component_storage]` struct, the public API is a `#[component]` trait, and the `#[component] impl` block provides the behavior. The macro generates the necessary WIT (WebAssembly Interface Type) definitions for cross-component interoperability.
+Read the stack from left to right, with the top first. The asset ID and value each take four elements. `pad(8)` marks the eight unused positions in the call. `exec.native_account::add_asset` updates the vault and returns the resulting value word. `dropw` discards those four elements because the caller needs no result.
 
-See [Components](./accounts/components) for full details.
+`@account_procedure` marks a callable procedure. The account's [authentication policy](./accounts/authentication.md) determines whether to authorize the transaction. To use the standard payment flow, install `BasicWallet` or re-export its `receive_asset` as in the [spending policy](./patterns.md#spending-policy). Standard notes call the procedure by its code root, so a different implementation with the same name can fail to match.
 
 ## Notes as UTXOs
 
-Assets don't transfer directly between accounts. Instead, they move through **notes** — programmable messages that carry assets and logic.
+A sender's transaction cannot write directly to the recipient's vault. It creates a **note** carrying the assets. Like an [unspent transaction output (UTXO) in Bitcoin](https://developer.bitcoin.org/devguide/transactions.html#introduction), a note can serve as an input to a later transaction exactly once.
 
+For example, the sender creates a Pay to ID (P2ID) note carrying 100 tokens. When the recipient consumes it, the note script checks the consuming account's ID before calling the wallet to receive the tokens.
+
+```text
+Sender's vault  →  P2ID note with 100 tokens  →  Recipient's vault
 ```
-Sender Account → creates Note (with assets + script) → Recipient Account consumes Note
-```
 
-Notes are similar to Bitcoin's UTXOs, but with arbitrary programmable logic. A note contains:
-
-- **Assets**: The tokens or NFTs being transferred
-- **Script**: Code that executes when the note is consumed (e.g., "only account X can claim this")
-- **Storage**: Custom data the script can read
-
-The most common pattern is **P2ID** (Pay to ID) — a note that can only be consumed by a specific account.
-
-See [Notes](./notes/) for implementation details.
+The note's **assets** hold the payment, its **script** enforces the claim conditions, and its **storage** supplies data such as the target ID. A note can also carry a command without assets, as the increment note does. Once consumption commits, the network records the note's nullifier to prevent a second spend. See [What are Notes?](./notes/introduction.md).
 
 ## Transaction flow
 
-A transaction in Miden follows this flow:
-
 ```mermaid
 flowchart LR
-    A[Client builds tx locally] --> B[VM executes MASM]
-    B --> C[Proof generated]
-    C --> D[Proof submitted to network]
-    D --> E[Network verifies proof]
-    E --> F[State updated]
+    A[Build transaction] --> B[Execute in VM]
+    B --> C[Generate proof]
+    C --> D[Submit proven transaction]
+    D --> E[Verify]
+    E --> F[Commit state]
 ```
 
-1. **Build**: The client assembles the transaction — which notes to consume, which account methods to call
-2. **Execute**: The Miden VM executes the transaction locally
-3. **Prove**: The VM produces a zero-knowledge proof of correct execution
-4. **Submit**: Only the proof (and state commitments) go to the network
-5. **Verify**: The network verifies the proof and updates state
+1. **Build.** The client selects the account, input notes, reference block and optional transaction script.
+2. **Execute.** The VM runs the input note scripts, then the transaction script if present. The kernel invokes the account's authentication procedure and checks the resulting changes.
+3. **Prove.** A prover generates a proof of the successful execution.
+4. **Submit.** The client submits the proof together with the transaction's public data, including state commitments, input nullifiers and output note information.
+5. **Verify and commit.** The network verifies the proof and checks that the account state and notes are still available. When the block commits, the network records the account update, spent nullifiers and new notes.
 
 :::info Privacy
-Because execution happens locally, the network never sees your transaction inputs, the account's private state, or the logic that ran. It only sees that the proof is valid and the resulting state commitments.
+Account and note visibility are separate choices. For example, a public account can create a private note. Its recipient needs the note details offchain to consume it.
 :::
 
 ## What "proof generation fails" means
 
-When you write assertions in Miden contracts:
+Suppose a procedure requires a positive amount. After checking that the amount fits its allowed range, leave it on top of the stack and check that it is nonzero.
 
-```rust
-assert!(amount > felt!(0));
+```masm
+dup neq.0 assert.err="amount must be positive"
 ```
 
-If the assertion fails, the ZK circuit **cannot produce a valid proof**. This means:
+For `7`, `dup` copies the amount and `neq.0` turns the copy into `1`. The assertion consumes that flag and execution continues with `7`. For `0`, the flag is `0` and execution stops at the assertion. With source information the client can report `amount must be positive`.
 
-- The transaction is rejected **before it ever reaches the network**
-- No state changes occur — it's as if the transaction never happened
-- The client gets an error explaining which assertion failed
+An Ethereum transaction can appear in a block even if execution reverts. Its [receipt records the failure](https://eips.ethereum.org/EIPS/eip-658). Here the assertion fails on the client **before proving or submission**. The client has no successful execution to prove. No state changes commit and no failed transaction appears onchain. You can correct the amount and run the transaction again.
 
-This is fundamentally different from Ethereum's `revert` — there's no onchain transaction that fails. The proof simply doesn't exist if the execution is invalid.
-
-A separate failure mode is the [empty transaction](../tutorials/helpers/pitfalls#empty-transaction-no-state-change-no-notes) — a transaction that completes without mutating account state or consuming a note is also rejected, since Miden refuses to admit transactions with no observable effect.
+An [empty transaction](../tutorials/helpers/pitfalls.md#empty-transaction-no-state-change-no-notes) fails a different check. A complete transaction must change the account state or consume at least one note. A nonce increment during authentication counts as a state change.
 
 ## Account types
 
-`AccountType` now controls account-state visibility:
+`AccountType` controls state visibility. The components determine what an account can do.
 
-| Type | Description |
-|------|-------------|
-| `AccountType::Private` | Only a state commitment is stored onchain; the account owner keeps the full state offchain |
-| `AccountType::Public` | Full account state is stored onchain and visible to observers |
+| Type | State available onchain |
+| --- | --- |
+| `AccountType::Private` | A commitment to the state. The owner maintains the full state offchain. |
+| `AccountType::Public` | The account's code, storage and vault are publicly available. |
 
-Wallet, contract, and faucet behavior comes from the components and configuration attached to the account. For example, a wallet account typically combines `BasicWallet` with an authentication component, while a fungible token issuer uses the standard `FungibleFaucet` component and token policies.
+For example, a wallet typically combines `BasicWallet` with an authentication component. A token issuer can use `FungibleFaucet` with its chosen token policies.
 
 ## Where to go next
 
-**Authoring paths and libraries:**
+| Guide | What you'll learn |
+| --- | --- |
+| [MASM Smart Contracts](./masm/index.md) | Assemble, execute and debug your first programs |
+| [Miden Standards](./standards/index.md) | Reuse existing wallet, note and faucet procedures |
+| [Components](./accounts/components.md) | Combine account procedures and storage |
+| [Storage](./accounts/storage.md) | Read and write values and maps |
+| [Custom Types](./accounts/custom-types.md) | Represent application data at procedure boundaries |
+| [Account Operations](./accounts/account-operations.md) | Work with account state and the vault |
+| [Notes](./notes/introduction.md) | Create and consume programmable outputs |
+| [Transactions](./transactions/introduction.md) | Coordinate scripts, account calls and host inputs |
+| [Authentication](./accounts/authentication.md) | Authorize transactions and prevent replay |
+| [Cross-Component Calls](./cross-component-calls.md) | Call a counter from a note and read a foreign account |
+| [Types](./types.md) | Read field elements, words, IDs and assets on the stack |
+| [Patterns](./patterns.md) | Enforce permissions, rate limits and fixed spending allowances |
 
-| Section | When to use |
-|---|---|
-| [MASM Smart Contracts](./masm/) | Production contracts for mainnet today |
-| [Rust SDK](./rust/) | Prototyping today; long-term default once it ships v1 |
-| [Miden Standards](./standards/) | Reusable building blocks callable from either path |
-
-**Topic guides** (concepts apply regardless of authoring language):
-
-| Topic | Description |
-|---|---|
-| [Components](./accounts/components) | Reusable code modules with storage and exported interfaces |
-| [Storage](./accounts/storage) | Up to 255 slots of `Value` or `StorageMap` |
-| [Custom Types](./accounts/custom-types) | Exported structs/enums for public APIs |
-| [Account Operations](./accounts/account-operations) | Read/write account state and vault |
-| [Notes](./notes/) | Programmable UTXOs for asset transfers |
-| [Transactions](./transactions/) | Transaction context, scripts, and the advice provider |
-| [Authentication](./accounts/authentication) | Falcon-512 Poseidon2 signatures and replay protection |
-| [Cross-Component Calls](./cross-component-calls) | Inter-component communication |
-| [Types](./types) | Felt, Word, Asset — the VM's native types |
-| [Patterns](./patterns) | Access control, rate limiting, fixed spending allowances, anti-patterns |
-
-Ready to start building? Follow the [Miden Bank Tutorial](../tutorials/miden-bank/) to implement deposits and withdrawals in MASM and test them on MockChain.
+Follow the [Miden Bank Tutorial](../tutorials/miden-bank/) to implement deposits and withdrawals in MASM and test them on MockChain.
