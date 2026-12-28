@@ -110,6 +110,8 @@ Local 0 saves the output index for adding the receipt, sealing the note and retu
 
 To call this procedure from a transaction script, push the asset value, asset ID, recipient, note type and tag, in that order. The tag is now on top. With the component linked as `demo::sender`, `call.sender::send_asset` returns the output index. If the caller pushed all 14 elements onto its initial stack, `exec.sys::truncate_stack` from `miden::core::sys` restores the depth to 16 and keeps the index on top.
 
+For a public note, the host also needs the full recipient details. In MockChain, supply the matching note with `.expected_output_note(miden_protocol::transaction::RawOutputNote::Full(note.clone()))` before calling `.build()?` on the transaction builder. If the host can resolve the script, the caller can instead use `note::compute_and_store_recipient` before calling `send_asset`.
+
 ## Public and private withdrawals in Miden Bank
 
 Alice deposits 1,000 units and requests 500 back. The [bank](https://github.com/0xMiden/tutorials/tree/5614251ef0337d1576ab5a52086c28abb33d1654/examples/miden-bank) consumes an asset-free **request** and creates a separate **payment**. The Rust host builds the request storage with `integration::bank::withdrawal_storage(owner, asset, serial, visibility)`. The serial argument belongs to the payment. The request has its own serial.
