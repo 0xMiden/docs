@@ -1,132 +1,177 @@
 ---
 title: "Transaction Scripts"
 sidebar_position: 3
-description: "Write transaction scripts with #[tx_script] to orchestrate multi-note transactions and build output notes."
+description: "Write a MASM transaction script that reads verified advice and calls a wallet to create and fund an output note."
 ---
 
 # Transaction Scripts
 
-A transaction script is a top-level function that runs once per transaction, after all note scripts have executed. Use it to orchestrate logic that spans multiple consumed notes — moving assets from the account vault into output notes, calling account methods via [cross-component calls](../cross-component-calls), or running anything that must happen after all note scripts finish.
+A transaction script runs once, after all input note scripts and before account authentication. It can act on the combined results of several notes, call account procedures or set an expiration limit. A transaction can also run without a script. Put rules that must apply to every spend in the account's own procedures or authentication policy.
 
-## `#[tx_script]` signature
+## Entry point and argument word {#tx_script-signature}
 
-```rust
-// With account access
-#[tx_script]
-fn run(arg: Word, account: &mut Wallet) { ... }
+Export a procedure marked `@transaction_script` from a MASM library. The script starts with a 16-element operand stack. The top word (`TX_SCRIPT_ARGS`) holds the argument, with its first element on top. A script that ignores the argument can discard it with `dropw`.
 
-// Without account access
-#[tx_script]
-fn run(arg: Word) { ... }
-```
+The stack can grow during execution, but its depth must be 16 when the script returns. The VM pads the stack back to 16 as you drop elements. Remove any extra values before returning. The kernel then discards the four remaining words.
 
-| Constraint | Details |
-|------------|---------|
-| Function name | Must be `run` (enforced by the macro) |
-| Return type | `()` |
-| Required arg | One `Word` (the script argument, passed by the transaction executor) |
-| Optional arg | `&AccountWrapper` or `&mut AccountWrapper`, where `AccountWrapper` is declared with `#[account(package::Interface)]` |
-| Generics | Not allowed |
-| Async | Not allowed |
+| Task | How it works |
+| --- | --- |
+| Read transaction data | Use `exec` with the [protocol's transaction procedures](./transaction-context.md). |
+| Change account state | Use `call` to enter a procedure installed on the executing account. Each call takes and returns a 16-element stack frame. |
+| Supply more than four elements | Pass a commitment as the argument word and provide the data in the [advice map](./advice-provider.md). |
+
+`TransactionScript::from_package` looks for exactly one exported procedure with `@transaction_script`. The name `main` is a convention. A [standalone VM program](../masm/first-project.md) uses `begin … end` and produces an executable package, which this loader rejects.
 
 ## miden-project.toml
 
-```toml
+For a project build, put this manifest next to `send.masm`. The Rust host registers the core, protocol, transaction kernel and standards packages and assembles the library target into a `.masp` file. The manifest lists the three libraries the script imports directly. The protocol library depends on the transaction kernel.
+
+The manifest versions identify the embedded MASM libraries. The protocol and standards crates at 0.19.0 supply MASM packages at 0.17.2. The VM's `miden-core-lib` crate at 0.36.7 supplies the `miden-core` MASM package at 0.36.3, which satisfies the `"0.36"` requirement.
+
+```toml title="miden-project.toml"
 [package]
-name = "basic-wallet-tx-script"
+name = "wallet-send"
 version = "0.1.0"
 
 [lib]
 kind = "tx-script"
-namespace = "miden:base/transaction-script@1.0.0"
-path = "src/lib.rs"
+namespace = "wallet_send"
+path = "send.masm"
 
 [dependencies]
-miden-core = "*"
-miden-protocol = "*"
-basic-wallet = { path = "../basic-wallet" }
-
+miden-core = { version = "0.36", linkage = "dynamic" }
+miden-protocol = { version = "0.17.2", linkage = "dynamic" }
+miden-standards = { version = "0.17.2", linkage = "dynamic" }
 ```
 
-## Example: basic-wallet-tx-script
+The [counter project](../../get-started/your-first-smart-contract/create.md#building-your-contracts) shows how the host registers dependencies. The test below uses a shorter route. `CodeBuilder::compile_tx_script` assembles the same source directly with the standard libraries linked, without reading the manifest.
 
-This example decodes structured input from the advice map and asks the account's
-wallet component to create the output note. `output_note::create` is restricted
-to account-component context, so a transaction script cannot call it directly.
+## Send one asset from a wallet {#example-basic-wallet-tx-script}
 
-```rust
-// Do not link against libstd (i.e. anything defined in `std::`)
-#![no_std]
-#![feature(alloc_error_handler)]
+The host prepares a private pay-to-ID (P2ID) note. The script asks the account's `BasicWallet` component to create the note and move one asset from its vault. Only account code can invoke `output_note::create` directly.
 
-// However, we could still use some standard library types while
-// remaining no-std compatible, if we uncommented the following lines:
-//
-//
-// extern crate alloc;
-// use alloc::vec::Vec;
+This example uses a custom 16-element record for one note. The standard `send_notes` scripts use a different format.
 
-use miden::{account, adv_load_preimage, intrinsics::advice::adv_push_mapvaln, *};
+| Element offsets | Contents |
+| --- | --- |
+| 0, 1 | Tag and note type (private `0` or public `1`) |
+| 2–5 | Recipient digest |
+| 6–9 | Asset ID word |
+| 10–13 | Asset value word |
+| 14, 15 | Two zeros, included in the hash |
 
-#[account(basic_wallet::BasicWallet)]
-pub struct Wallet;
+```masm title="send.masm"
+use miden::core::mem
+use miden::protocol::output_note
+use miden::standards::wallets::basic as wallet
 
-// Input layout constants
-const TAG_INDEX: usize = 0;
-const NOTE_TYPE_INDEX: usize = 1;
-const RECIPIENT_START: usize = 2;
-const RECIPIENT_END: usize = 6;
-const ASSET_START: usize = 6;
-const ASSET_END: usize = 14;
+@transaction_script
+@locals(1)
+pub proc main
+    # The argument word is the commitment to the record.
+    adv.push_mapvaln adv_push
+    eq.16 assert.err="expected 16 elements"
+    push.0.4 exec.mem::pipe_preimage_to_memory drop
+    mem_load.14 assertz.err="nonzero padding"
+    mem_load.15 assertz.err="nonzero padding"
 
-#[tx_script]
-fn run(arg: Word, account: &mut Wallet) {
-    let num_felts = adv_push_mapvaln(arg.clone());
-    let num_felts_u64 = num_felts.as_canonical_u64();
-    assert_eq!(Felt::from_u32((num_felts_u64 % 4) as u32), felt!(0));
+    # Load the recipient, then the type and tag.
+    mem_load.5 mem_load.4 mem_load.3 mem_load.2
+    mem_load.1 dup u32assert u32lte.1 assert.err="invalid note type"
+    mem_load.0 u32assert
+    # [tag, note_type, RECIPIENT, pad(10)]
+    call.wallet::create_note
+    # [note_idx, pad(15)]
+    loc_store.0
+    dropw dropw dropw drop drop drop
 
-    let num_words = Felt::new(num_felts_u64 / 4).unwrap();
-    let commitment = arg;
-    let input = adv_load_preimage(num_words, commitment);
+    # Load the asset value, then the ID, above the note index.
+    loc_load.0
+    mem_load.13 mem_load.12 mem_load.11 mem_load.10
+    mem_load.9 mem_load.8 mem_load.7 mem_load.6
+    # [ASSET_ID, ASSET_VALUE, note_idx, pad(7)]
+    call.wallet::move_asset_to_note
+    dropw dropw dropw dropw
 
-    let tag = input[TAG_INDEX];
-    let note_type = input[NOTE_TYPE_INDEX];
-    let recipient: [Felt; 4] =
-        input[RECIPIENT_START..RECIPIENT_END].try_into().unwrap();
-
-    let note_idx =
-        account.create_note(tag.into(), note_type.into(), recipient.into());
-
-    // Contract-side assets contain an ID word followed by a value word.
-    let asset: [Felt; 8] = input[ASSET_START..ASSET_END].try_into().unwrap();
-    let asset_key: [Felt; 4] = asset[..4].try_into().unwrap();
-    let asset_value: [Felt; 4] = asset[4..].try_into().unwrap();
-    let asset = Asset::new(asset_key, asset_value);
-
-    account.move_asset_to_note(asset, note_idx);
-}
+    loc_load.0 exec.output_note::seal
+end
 ```
 
 ### Walkthrough
 
-1. **`arg: Word`** is the commitment used to look up the structured input in the advice map.
-2. **`adv_push_mapvaln(arg)`** loads the preimage length, and `adv_load_preimage(...)` retrieves the tag, note type, recipient, and two-word asset.
-3. **`account.create_note(...)`** crosses into the installed wallet component, where note creation is permitted.
-4. **`account.move_asset_to_note(...)`** removes the asset from the account vault and attaches it to the new note.
+1. `adv.push_mapvaln` looks up the argument word. `adv_push` moves the element count onto the operand stack. Require exactly 16 elements, then copy four words to memory starting at address 0 and verify their Poseidon2 hash against the argument.
+2. The recipient and asset words start at offsets 2, 6 and 10. These addresses are unaligned for word loads. Reading individual elements in descending address order puts the first element of each field on top.
+3. `call.wallet::create_note` switches to the wallet's memory context. The stack comments show the 16 elements visible to each call. The VM saves any deeper elements and restores them on return. `loc_store.0` saves the returned note index before the script drops the 15 remaining elements of the frame.
+4. `call.wallet::move_asset_to_note` debits the vault and attaches the asset to that index. Insufficient funds abort the whole transaction, including note creation. On success, the call returns 16 unused elements. Four `dropw` instructions discard that frame and bring the stack back to its minimum depth.
+5. The script reloads the index and [seals the output](../notes/output-notes.md) so later code cannot change its assets or attachments.
 
-:::note
-Host code must insert a 16-felt, word-aligned preimage into the advice map:
-tag (1), note type (1), recipient (4), asset (8), and two zero padding felts.
-Hash all 16 felts and pass that commitment as the transaction-script argument.
-Keep the host and guest field order in sync.
-:::
+### Prepare the inputs and test the transfer
 
-:::tip
-`adv_push_mapvaln` and `adv_load_preimage` are part of the advice provider — the mechanism for supplying auxiliary data to a transaction. See [Advice Provider](./advice-provider) for the full function reference.
-:::
+Use a local copy of `tests/masm/transaction-lab` from the [MASM transaction script guide](../masm/transaction-scripts.md#run-the-example). Keep its `Cargo.toml` and `Cargo.lock`. Put `send.masm` at the project root and add this test. The fixed serial number is for testing only. Use fresh randomness for each real note and deliver private note details to the recipient offchain.
+
+```rust title="tests/send.rs"
+use miden_protocol::{
+    Felt, Hasher, Word,
+    asset::FungibleAsset,
+    note::{Note, NoteType},
+};
+use miden_standards::{code_builder::CodeBuilder, note::P2idNote};
+use miden_testing::{Auth, MockChain};
+
+#[tokio::test]
+async fn send_one_asset() -> anyhow::Result<()> {
+    let asset = FungibleAsset::mock(25);
+    let mut builder = MockChain::builder().verification_base_fee(0);
+    let wallet = builder.add_existing_wallet_with_assets(Auth::basic_falcon(), [asset])?;
+    let target = builder.add_existing_wallet(Auth::basic_falcon())?;
+    let chain = builder.build()?;
+    let note: Note = P2idNote::builder()
+        .sender(wallet.id())
+        .target(target.id())
+        .asset(asset)
+        .note_type(NoteType::Private)
+        .serial_number(Word::from([1u32, 2, 3, 4]))
+        .build()?
+        .into();
+
+    let mut data = vec![
+        Felt::from(u32::from(note.metadata().tag())),
+        Felt::from(note.metadata().note_type().as_u8()),
+    ];
+    data.extend_from_slice(note.recipient().digest().as_elements());
+    data.extend(asset.as_elements());
+    data.extend([Felt::ZERO, Felt::ZERO]);
+    let key = Hasher::hash_elements(&data);
+    let script = CodeBuilder::default().compile_tx_script(include_str!("../send.masm"))?;
+    let executed = chain
+        .build_transaction(wallet.id())
+        .tx_script(script)
+        .tx_script_args(key)
+        .add_advice_map_entry(key, data)
+        .build()?
+        .execute()
+        .await?;
+
+    assert_eq!(executed.output_notes().num_notes(), 1);
+    let output = executed.output_notes().get_note(0);
+    assert_eq!(output.id(), note.id());
+    assert_eq!(output.metadata(), note.metadata());
+    assert_eq!(output.assets().as_slice(), &[asset]);
+    let mut updated = wallet;
+    updated.apply_patch(executed.account_patch())?;
+    assert_eq!(updated.vault().get_balance(asset.id())?.as_u64(), 0);
+    Ok(())
+}
+```
+
+Run `cargo +1.98.1 test --locked --test send`. With fees set to zero, the only output is the payment note for 25 units. Applying the patch to a local copy shows the new balance without committing a block. On a fee-paying network, authentication can create a separate fee note.
+
+For a public payment, change `NoteType::Private` to `NoteType::Public` and add `.expected_output_note(miden_protocol::transaction::RawOutputNote::Full(note.clone()))` before `.build()?` on the transaction builder. This supplies the recipient details needed to reconstruct the public note from its digest.
+
+To test a failure, remove one padding element **before** hashing. Execution stops at `expected 16 elements`. Instead, change an element **after** hashing and keep the original key. The length check passes, but the commitment check fails before either wallet call.
 
 ## Related
 
-- [Transaction Context](./transaction-context) — `tx` module (block info, note commitments, expiration)
-- [Cross-Component Calls](../cross-component-calls) — how `&mut Account` works in tx scripts
-- [Reading Notes](../notes/reading-notes) — reading input notes by index inside tx scripts
+- [Advice Provider](./advice-provider.md) explains the order of the values on both stacks.
+- [Cross-Component Calls](../cross-component-calls.md) covers linking and invoking account procedures.
+- [Reading Notes](../notes/reading-notes.md) shows how to inspect input notes by index.
