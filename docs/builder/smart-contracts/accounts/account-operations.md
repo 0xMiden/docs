@@ -155,6 +155,6 @@ pub proc asset_value(id: AssetId) -> AssetValue
 end
 ```
 
-Use `ManagedWallet` with signature authentication. The component already provides the wallet operations used here. If you add restrictions to `send_asset`, leave out `BasicWallet` so its unrestricted `move_asset_to_note` cannot bypass them. A standard P2ID note can call `receive_asset`. A sending script first [creates an output note](../notes/output-notes.md), then passes the returned index below the two asset words to `send_asset`.
+Use `ManagedWallet` with signature authentication. The component already provides the wallet operations used here. If you add restrictions to `send_asset`, leave out `BasicWallet` so its unrestricted `move_asset_to_note` cannot bypass them. A standard P2ID note can call `receive_asset`. Call the re-exported [`create_note`](../notes/output-notes.md#create-a-note) first. To fund that output, pass its index below the two asset words to this component's `send_asset`.
 
 Try sending 40 of 100 units on a zero-fee MockChain. Check that the output note contains 40 and `asset_value` returns 60 in its first element. With only 100 units, requesting 101 must fail before the note can be funded. For an additional limit on authorized spending, see [Patterns](../patterns.md).
