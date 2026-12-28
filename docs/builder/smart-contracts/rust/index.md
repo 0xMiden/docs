@@ -11,28 +11,28 @@ The Rust SDK is the long-term direction for Miden smart-contract development: de
 The Rust SDK is being actively developed and is **not yet production-ready for mainnet**. For production deployments today, write contracts in [Miden Assembly (MASM)](../masm/) — the supported path Miden mainnet verifies. Use the Rust SDK for prototyping, experimentation, and exploration of the long-term direction.
 :::
 
-The pages below describe the Rust SDK's current shape: how accounts and components compose, how notes are scripted, how transactions execute, and the patterns you can already build with.
+## Rust host examples {#inside-the-rust-sdk}
 
-## Inside the Rust SDK
+These guides use MASM for the code that runs in the VM. The Rust host assembles the packages, builds accounts and notes, and runs transactions on MockChain.
 
 <CardGrid cols={3}>
-  <Card title="Accounts" href="../accounts/" eyebrow="State & code">
-    Components, storage, custom types, operations, cryptography, and authentication.
+  <Card title="Accounts" href="../accounts/components" eyebrow="State & code">
+    Initialize the counter's storage and build an account from its MASM package.
   </Card>
-  <Card title="Notes" href="../notes/" eyebrow="Programmable messages">
-    Programmable UTXOs for asset transfers and cross-account interaction.
+  <Card title="Notes" href="../masm/note-scripts#3-compile-the-script-and-construct-a-note" eyebrow="Programmable messages">
+    Build a data-only note that changes a setting from 7 to 42.
   </Card>
-  <Card title="Transactions" href="../transactions/" eyebrow="Execution">
-    Transaction context, scripts, and the advice provider.
+  <Card title="Transactions" href="../transactions/transaction-scripts#example-basic-wallet-tx-script" eyebrow="Execution">
+    Supply the inputs for a wallet transfer and check the resulting note.
   </Card>
-  <Card title="Cross-component calls" href="../cross-component-calls" eyebrow="Composition">
-    Calling methods across account components and from note scripts.
+  <Card title="Cross-component calls" href="../cross-component-calls#calling-foreign-accounts" eyebrow="Composition">
+    Supply the counter's state for a read from another account.
   </Card>
   <Card title="Types" href="../types" eyebrow="Primitives">
-    Core types: Felt, Word, AccountId, NoteId, and more.
+    Convert field elements, words, and assets between Rust and MASM.
   </Card>
-  <Card title="Patterns" href="../patterns" eyebrow="Recipes">
-    Access control, rate limiting, fixed spending allowances, and anti-patterns.
+  <Card title="Patterns" href="../patterns#spending-policy" eyebrow="Recipes">
+    Build and test an account with fixed spending allowances.
   </Card>
 </CardGrid>
 

@@ -12,7 +12,7 @@ This section covers the developer-facing paths for building smart contracts on M
 Miden mainnet supports smart contracts authored in **Miden Assembly (MASM)** today. The Rust SDK is in active development and will become the default authoring path once it ships v1. For production deployments now, see [MASM Smart Contracts](./masm/).
 :::
 
-If you're new to Miden, the [Miden Bank Tutorial](../tutorials/miden-bank/) walks you through writing a bank account, two note scripts and a transaction script in MASM. You'll test them in Rust with MockChain.
+New to Miden? [Build a counter](../get-started/your-first-smart-contract/index.md) and test it locally. Then follow the [Miden Bank tutorial](../tutorials/miden-bank/) to combine an account, two note scripts and a transaction script in MASM.
 
 ## Sections
 
@@ -20,18 +20,20 @@ If you're new to Miden, the [Miden Bank Tutorial](../tutorials/miden-bank/) walk
   <Card title="Overview" href="./overview" eyebrow="Model">
     How accounts, notes, transactions, and components fit together. Concepts apply regardless of authoring language.
   </Card>
-  <Card title="MASM" href="./masm/" eyebrow="Mainnet path">
-    Author production-ready smart contracts directly in Miden Assembly. The path Miden mainnet supports today.
+  <Card title="MASM projects" href="./masm/" eyebrow="Hands-on guides">
+    Set up, run, test and debug small MASM projects.
   </Card>
-  <Card title="Rust" href="./rust" eyebrow="In development">
-    Build accounts, notes, transactions, and reusable logic with the Rust-first workflow. Currently in active development and not yet production-ready for mainnet.
+  <Card title="Rust SDK" href="./rust" eyebrow="In development">
+    Compare the Rust SDK with MASM and find examples that use Rust on the host.
   </Card>
   <Card title="Miden Standards" href="./standards/" eyebrow="Reusable libraries">
     Standard components, note scripts, faucet policies, and MASM modules. Callable from MASM or Rust.
   </Card>
 </CardGrid>
 
-## Inside the Rust SDK
+## Contract guides {#inside-the-rust-sdk}
+
+Learn how MASM procedures and scripts interact with accounts, notes and transactions. The examples use native Rust to assemble packages, supply inputs and test transactions on MockChain.
 
 <CardGrid cols={3}>
   <Card title="Accounts" href="./accounts/" eyebrow="State & code">
@@ -44,10 +46,10 @@ If you're new to Miden, the [Miden Bank Tutorial](../tutorials/miden-bank/) walk
     Transaction context, scripts, and the advice provider.
   </Card>
   <Card title="Cross-component calls" href="./cross-component-calls" eyebrow="Composition">
-    Calling methods across account components and from note scripts.
+    Call account procedures from notes and read another account's state.
   </Card>
   <Card title="Types" href="./types" eyebrow="Primitives">
-    Core types: Felt, Word, AccountId, NoteId, and more.
+    Read stack layouts for field elements, words, account IDs, and assets.
   </Card>
   <Card title="Patterns" href="./patterns" eyebrow="Recipes">
     Access control, rate limiting, fixed spending allowances, and anti-patterns.
@@ -56,8 +58,11 @@ If you're new to Miden, the [Miden Bank Tutorial](../tutorials/miden-bank/) walk
 
 ## Reference
 
-<CardGrid cols={3}>
-  <Card title="API reference" href="https://docs.rs/miden/latest/miden/" eyebrow="docs.rs">
-    Complete API documentation for the miden crate.
+<CardGrid cols={2}>
+  <Card title="MASM instruction reference" href="../../reference/miden-vm/user_docs/assembly/" eyebrow="Miden VM">
+    Look up instructions, stack effects and control flow.
+  </Card>
+  <Card title="Rust SDK API" href="https://docs.rs/miden/latest/miden/" eyebrow="docs.rs">
+    Explore the miden crate for writing contracts in Rust.
   </Card>
 </CardGrid>
