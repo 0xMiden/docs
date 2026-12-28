@@ -15,7 +15,7 @@ Read a MASM stack diagram with the **top on the left**. Every position holds one
 | `Word` | 4 | `[w0, w1, w2, w3]` |
 | `Asset` | 8 | `[ASSET_ID, ASSET_VALUE]`, each a word |
 
-The examples use MASM for the VM and native Rust for client conversions. The [first project](./masm/first-project.md) runs standalone `begin … end` programs with VM 0.36.7. For account procedures, the [host project](./masm/account-components.md) uses the Rust crates `miden-protocol`, `miden-standards` and `miden-testing` 0.19.0.
+The examples use MASM for the VM and native Rust for client conversions. For account procedures, the [host project](./masm/account-components.md) uses the Rust crates `miden-protocol`, `miden-standards` and `miden-testing` 0.19.0.
 
 ## Felt — Field elements {#felt--field-elements}
 
@@ -52,7 +52,14 @@ Both `checked_add` and `saturating_add` use the `u64` limit, so both give $p$ he
 
 ### Arithmetic
 
-Given `[b, a]`, `sub` computes `a - b` and `div` computes `a` times the multiplicative inverse of `b`. Try these checks with the standalone VM.
+Given `[b, a]`, `sub` computes `a - b` and `div` computes `a` times the multiplicative inverse of `b`.
+
+To run the standalone `begin … end` examples on VM 0.36.7, use a copy of the [first project](./masm/first-project.md). Each program checks its own results and leaves all 16 stack elements at zero on success.
+
+1. Put one complete program at a time in `src/area.masm`.
+2. In `src/main.rs`, replace the rectangle inputs with `let inputs = StackInputs::default();` and keep the call to `execute_sync`.
+3. Replace the lines from `let area =` through `println!` with `assert!(output.stack.iter().all(|element| *element == Felt::from(0u32)));`.
+4. Run `cargo run --locked` from the project directory.
 
 ```masm
 begin
