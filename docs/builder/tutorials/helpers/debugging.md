@@ -10,7 +10,7 @@ Find the first instruction where the stack differs from what you expected. Start
 
 ## Inspecting the Stack {#printing-debug-markers}
 
-Run the two tests from [Debugging MASM](../../smart-contracts/masm/debugging) in the docs repository's `tests/masm/transaction-lab` directory. The lockfile pins the VM to 0.36.7 and the transaction crates to 0.19.0.
+These tests use a separate project from the Quick Start counter. [Set up the transaction lab](../../smart-contracts/masm/transaction-scripts.md#run-the-example) with Rust 1.98.1, then run the two [Debugging MASM](../../smart-contracts/masm/debugging) tests from `docs/tests/masm/transaction-lab`. The lockfile pins the VM to 0.36.7 and the transaction crates to 0.19.0.
 
 ```bash
 cargo +1.98.1 test --locked --test debugging -- --nocapture
