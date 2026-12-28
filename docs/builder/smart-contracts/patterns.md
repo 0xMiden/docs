@@ -6,25 +6,90 @@ description: "Common patterns and security considerations for Miden smart contra
 
 # Patterns
 
-Security considerations and common patterns for Miden smart contracts. For runnable examples, see the [compiler examples directory](https://github.com/0xMiden/compiler/tree/next/examples) and the [Miden Bank Tutorial](../tutorials/miden-bank/).
+Put each check where the account enforces it. A note can supply the requested operation, but a different note or transaction script might call the same procedure with different arguments. The examples below check who can act, how often they can act and how much they can spend.
 
 ## Access control
 
-:::warning[No msg.sender in account components]
-Unlike Solidity, account component procedures cannot check "who is calling me." In Miden:
-- **Note scripts** can check who created the note via `active_note::get_sender()`
-- **Account components** rely on authentication components (Falcon512, ECDSA) which the transaction kernel invokes automatically in the epilogue
+:::warning[No direct equivalent of Solidity's msg.sender]
+In Solidity, [`msg.sender`](https://docs.soliditylang.org/en/latest/units-and-global-variables.html#block-and-transaction-properties) identifies the immediate caller. In Miden, `call` passes stack arguments to the account procedure without authenticating the caller's identity. Verify any account ID supplied as an argument.
+
+- **Who created the note?** While an input note is active, both its script and the account procedures it calls can read the sender with `active_note::get_sender`. The lookup fails without an active note. By the time the transaction script runs, all input note scripts have finished.
+- **Who authorizes the transaction?** The kernel invokes the native account's [authentication procedure](./accounts/authentication.md) during the epilogue. For example, `AuthSingleSig` verifies a Falcon-512 or ECDSA signature over the transaction summary. An invalid signature aborts the transaction.
 :::
 
-For account-level access control, Miden uses **authentication components** rather than manual sender checks. The transaction kernel calls the account's `auth` procedure automatically during the transaction epilogue — if the signature is invalid, the entire transaction fails. See [Authentication](./accounts/authentication) for the full pattern.
+Suppose Alice sends a deposit note to [Miden Bank](../tutorials/miden-bank/). Alice's account is the note sender. The bank is the native account that consumes the note. Before crediting Alice, `bank_account::deposit` checks both elements of the depositor ID supplied by the script against the note sender. The procedure imports `miden::protocol::active_note`.
 
-For note-level access control, note scripts can check who created the note using `active_note::get_sender()`. The protocol-level `ownable2step` standard (`miden-standards/asm/standards/access/ownable2step.masm`) provides `get_owner`, `get_nominated_owner`, `is_sender_owner`, `assert_sender_is_owner`, `transfer_ownership`, `accept_ownership`, and `renounce_ownership` procedures.
+```masm
+# => [depositor_suffix, depositor_prefix, ASSET_ID, ASSET_VALUE, ...]
+exec.active_note::get_sender
+# => [sender_suffix, sender_prefix, depositor_suffix, depositor_prefix, ...]
+movup.2 assert_eq.err="wrong depositor" assert_eq.err="wrong depositor"
+# => [ASSET_ID, ASSET_VALUE, ...]
+```
+
+`movup.2` brings the claimed suffix next to the sender suffix. The first assertion consumes that pair and the second compares the prefixes. A forged claim fails before the bank credits a balance. This check binds a deposit to its sender. It still allows different senders to deposit.
+
+For a single authorized sender, the `miden::standards::access::ownable2step` module provides `get_owner`, `get_nominated_owner`, `is_sender_owner` and `assert_sender_is_owner`. Its transfer protocol uses `transfer_ownership` followed by `accept_ownership`. An owner can also call `renounce_ownership` if the account exposes that operation.
+
+:::warning Choose the owner carefully
+The sender identifies the account that created the note. It says nothing about which script that account ran. Use an owner account that authenticates its actions. Anyone able to issue arbitrary notes from the owner can pass a sender check.
+:::
 
 ## Rate limiting {#rate-limiting}
 
-Use `tx::get_reference_block_number()` to enforce cooldown periods between actions. It returns a typed `BlockNumber`; convert it with `.as_u32()` before using integer arithmetic. Store the last action block number in a `Value` storage slot, then compare it with the current block number before allowing the next action.
+Suppose an owner sends a periodic check-in note. Record **at most one check-in per reference block**. `tx::get_reference_block_number` returns the number of the block the executor used for the transaction. The transaction can land in a later block.
 
-See [Transaction Context](./transactions/transaction-context) for the available block and transaction info functions.
+Create two named `Value` slots when building the component. Use the owner's actual ID in the first one.
+
+| Slot name | Initial word |
+| --- | --- |
+| `miden::standards::access::ownable2step::owner_config` | `[owner_suffix, owner_prefix, 0, 0]` |
+| `demo::check_in::last` | `[0, 0, 0, 0]` |
+
+The last two positions in the owner slot are reserved for a nominated owner. The check-in slot stores `[last_block, initialized, 0, 0]`. A separate flag makes a first check-in at block zero distinguishable from an unused slot.
+
+```masm
+use miden::protocol::active_account
+use miden::protocol::native_account
+use miden::protocol::tx
+use miden::standards::access::ownable2step
+
+const LAST = word("demo::check_in::last")
+
+# Inputs:  [pad(16)]
+# Outputs: [pad(16)]
+@account_procedure
+pub proc check_in()
+    exec.ownable2step::assert_sender_is_owner
+
+    push.LAST[0..2] exec.active_account::get_item
+    # => [last_block, initialized, 0, 0, ...]
+    swap
+    if.true
+        exec.tx::get_reference_block_number
+        # => [current, last_block, 0, 0, ...]
+        u32assert2 u32lt assert.err="reference block must advance"
+    else
+        drop
+    end
+    drop drop
+
+    push.0.0.1 exec.tx::get_reference_block_number
+    # => [current, 1, 0, 0, ...]
+    push.LAST[0..2] exec.native_account::set_item dropw
+end
+```
+
+Call `check_in` from a note on this account. The owner check runs first. On the first call, the `else` branch discards the unused block number. On later calls, `u32lt` requires `last_block < current`. A caller cannot alternate between older and newer reference blocks to reset the limit. The final `dropw` discards the old slot value.
+
+| Attempt | Result |
+| --- | --- |
+| First owner check-in at reference block 0 | Stores `[0, 1, 0, 0]` |
+| Second call in the same transaction | Fails with `reference block must advance` and rolls back both calls |
+| Owner check-in with reference block 1 after committing the first check-in | Stores `[1, 1, 0, 0]` |
+| Note from a different sender | Fails with `note sender is not the owner` |
+
+This limits the sequence of reference blocks. Several transactions using different references may still land in one inclusion block. For a longer cooldown, compare the [elapsed block count](#safe-arithmetic) with the required delay. See [Transaction Context](./transactions/transaction-context.md) for other block data.
 
 ## Spending policy {#spending-policy}
 
@@ -225,57 +290,76 @@ policy design and tests for every asset-removal path.
 
 ### Assertions and error handling
 
-Use assertions for conditions that must abort contract execution:
+Use `assert` for a condition that must be `1`, `assertz` for a value that must be zero and `assert_eq` for two values that must match. These three instructions consume their operands. Duplicate a value first if you still need it.
 
-```rust
-assert!(amount > 0);
-assert_eq!(a, b);
+In this example, `u32assert` checks the range and leaves the amount on the stack. `dup` then saves a copy so the amount survives the nonzero check.
+
+```masm
+# Input: [amount, ...]
+u32assert.err="amount must fit u32"
+dup neq.0 assert.err="amount must be positive"
+# Output: [amount, ...]
 ```
 
-When an assertion fails, proof generation fails and the transaction is rejected before reaching the network.
-
-Internal Rust functions can also return and handle `Result` for recoverable
-conditions. Returning an error value does not itself abort a transaction: the
-caller must handle it or explicitly fail an assertion. Exported procedures and
-entry points must follow the SDK's supported signatures.
+An amount of `0` fails the second check. An amount of `4294967296` fails the first. Either failure stops the entire transaction, including any earlier writes. If a failed check should allow another path, return a Boolean and branch on it with `if.true`. An ignored flag has no effect.
 
 ### Replay protection
 
-Every state-changing transaction must increment the nonce. The auth component handles this automatically — see [Authentication](./accounts/authentication).
+A state-changing transaction must advance the account nonce. Standard single-signature authentication increments it and includes the final nonce in the signed transaction summary. A custom authentication procedure must call `native_account::incr_nonce` once when account state changes. If you verify a signature, make sure it covers the final nonce. For a consumed note, the network separately records its nullifier to prevent another spend.
 
 ### Safe arithmetic
 
-Use `saturating_sub` to prevent underflow. If the stored block is ahead of the
-current block, it returns zero. Ordinary unsigned subtraction can wrap to a large
-value in a release build:
+To require a cooldown of five reference blocks, check the subtraction before comparing the elapsed time. The snippet expects the previous block on top. In `check_in`, the `if.true` branch has `[current, last_block, …]` after the block lookup. Replace its `u32assert2 u32lt assert.err=…` line with `swap` followed by the instructions below. Leave the first-use branch unchanged.
 
-```rust
-let current_block = tx::get_reference_block_number().as_u32();
-
-// Good — won't underflow
-let elapsed = current_block.saturating_sub(last_block);
-
-// Dangerous — could underflow
-let elapsed = current_block - last_block;
+```masm
+# Input: [last_block, current, ...]
+u32assert2
+u32overflowing_sub
+# => [borrow, elapsed, ...]
+assertz.err="reference block went backwards"
+u32gte.5 assert.err="cooldown has not elapsed"
 ```
 
-For Felt arithmetic, values wrap modulo the prime field (no overflow panic), but the result may not be what you expect if you're treating Felts as integers. See [Types — Felt](./types#felt--field-elements) for details.
+With `last_block = 10`, a current block of `15` passes and `14` fails the cooldown. A current block of `9` fails the borrow check. Ignoring the borrow would leave `4294967295`, which passes a five-block threshold. Plain field `sub` would give `p - 1` instead. If the desired result for a backwards reference is zero, replace the borrow assertion with `if.true drop push.0 end` to clamp the elapsed count before checking it.
+
+For amounts beyond `u32`, compare the requested amount with the available balance **before** subtracting. For addition, bound the deposit first, then check `current <= maximum - amount`. Miden Bank uses this helper for a deposit into an existing balance.
+
+```masm
+use {FUNGIBLE_ASSET_MAX_AMOUNT} from miden::protocol::asset
+
+const MAX_DEPOSIT = 1000000
+
+# [amount, current] -> [updated]. Check before adding so the field cannot wrap.
+proc credit()
+    dup lte.MAX_DEPOSIT assert.err="deposit limit exceeded"
+    dup neq.0 assert.err="empty deposit"
+    dup push.FUNGIBLE_ASSET_MAX_AMOUNT swap sub
+    # [maximum - amount, amount, current]
+    dup.2 gte assert.err="balance limit exceeded"
+    add
+end
+```
+
+The per-deposit cap of 1,000,000 is below the protocol maximum, so the subtraction is safe. `dup.2` copies the current balance above the remaining headroom. `gte` checks that the headroom is at least that balance. A deposit of `1` at `maximum - 1` succeeds. The same deposit at `maximum` fails with `balance limit exceeded` before `add` can run. See [field arithmetic](./types.md#felt--field-elements) for the wraparound behavior.
 
 ### Anti-patterns
 
-- **Don't store secrets in contract code** — public account code is published onchain
-- **Don't skip nonce management** — prevents replay attacks
-- **Be careful with Felt division** — Felt division computes the multiplicative inverse, not integer division. Convert to `u64` first for integer-style operations
+- **Storing secrets in code.** Public account code and public note scripts are visible to observers.
+- **Protecting only a script.** Check every exported procedure that can perform the operation or rewrite the policy slots.
+- **Using field division for whole units.** For checked 32-bit operands, `u32divmod` returns the remainder above the quotient. Decide explicitly who keeps the remainder.
 
-## `#![no_std]` environment
+## Testing rejection paths {#no_std-environment}
 
-All Miden contracts run without the standard library:
+Run a valid case and a deliberately invalid case against the same initial state in [MockChain](./masm/testing-mockchain.md). Check the specific assertion message or its `MasmError` code. For a failed check-in, verify that the committed slot and nonce are unchanged and the note is still unspent. A missing procedure or authenticator can also stop execution, so checking only that an error occurred can hide a broken guard.
 
-| Not available | Alternative |
-|---------------|-------------|
-| `std::collections::HashMap` | Use `BTreeMap` from `alloc`, or `StorageMap` for persistent account storage |
-| `std::string::String` | Use `alloc::string::String` |
-| `std::vec::Vec` | Use `alloc::vec::Vec` |
-| `println!()` | Use `miden::println!()` |
-| `eprintln!()` | No direct equivalent — run the transaction under the Mockchain and inspect outputs, or use the external debugger |
-| Error strings in `assert!()` | Use `assert!(condition)` without messages |
+For example, call the [depositor check](#access-control) from a transaction script with the correct ID. The lookup fails before either `assert_eq`. With no input notes, protocol 0.19.0 reports `requested input note index should be less than the total number of input notes`. If a note script has already run, the error is `failed to access note metadata of active note because no note is currently being processed`.
+
+When a test fails, start by checking where the value should live.
+
+| What to inspect | Where to look |
+| --- | --- |
+| Arguments just before a check | Import `miden::core::debug` and insert `exec.debug::print_stack` before the assertion. The MockChain host prints the stack. |
+| A value needed after a `call` | Save it in a procedure local before the call replaces the top 16 elements, as in the [counter note](./cross-component-calls.md#example-counter-note-calling-counter-contract). |
+| A value needed in the next transaction | Write it to a `Value` slot or a `StorageMap` and inspect the committed [account storage](./accounts/storage.md). |
+
+For source locations and readable assertion messages, keep the package's debug information and share the source manager with the executor. See [Debugging MASM](./masm/debugging.md).
