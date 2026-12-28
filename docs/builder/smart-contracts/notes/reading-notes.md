@@ -80,6 +80,8 @@ There is no `input_note::get_storage`. To read actual values, place a pointer be
 
 ## Examples
 
+These two scripts show how to read the same input at different stages of a transaction. For a complete project that builds and consumes a data-only note, see [MASM Note Scripts](../masm/note-scripts.md).
+
 ### Reading storage and inspecting initial assets
 
 This custom note expects two storage elements, `[target_suffix, target_prefix]`, and one asset. The consuming account must expose the standard wallet's `receive_asset` procedure. The first half only inspects the note. The second half transfers the entire original asset and fails if an earlier operation already removed any of it.

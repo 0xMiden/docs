@@ -79,7 +79,7 @@ In `integration/src/packages.rs`, the native Rust host assembles the account, at
 
 ## Requirements for the consuming account
 
-Dynamic linking records the roots of the procedures the script calls. The consuming account must expose those exact roots. For example, an ordinary wallet without the counter component fails on the first call with `ProcedureNotFound` for `get_count`. The note remains unspent.
+Dynamic linking records the roots of the procedures the script calls. The consuming account must expose those exact roots. For example, an ordinary wallet without the counter component fails on the first call with `ProcedureNotFound` for `get_count`. The note remains unspent. [Run the counter test](../../get-started/your-first-smart-contract/test.md#running-the-tests) to see the counter consume that same note.
 
 The script doesn't restrict the sender or name a target account. The consuming account sets its own authorization policy. The demonstration counter uses `NoAuth`.
 

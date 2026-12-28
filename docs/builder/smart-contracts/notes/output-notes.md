@@ -81,7 +81,9 @@ Use a fresh random serial for each payment. Notes can share a script root while 
 
 This account component sends one asset to a caller-supplied recipient. It attaches a receipt word `[42, 0, 0, 0]` under example scheme 123 and seals the note. The procedure accepts any destination and asset, so the account's authentication policy must authorize the transfer.
 
-```masm title="send.masm"
+For a runnable transfer using the standard wallet, see [Send one asset from a wallet](../transactions/transaction-scripts.md#example-basic-wallet-tx-script).
+
+```masm title="sender.masm"
 use miden::core::sys
 use miden::protocol::native_account
 use miden::protocol::output_note
