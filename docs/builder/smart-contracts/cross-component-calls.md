@@ -93,6 +93,12 @@ When assembling the script, link the same counter component. The host supplies t
 
 Run this excerpt inside an async [MockChain test](./masm/testing-mockchain.md) returning `anyhow::Result<()>` with `miden-protocol`, `miden-standards` and `miden-testing` 0.19.0. It assumes a committed public counter with ID `id` and count `2`, its `component`, and a distinct signed `wallet` on `chain`. Save the MASM next to the Rust test file.
 
+To use the [Quick Start counter test](../get-started/your-first-smart-contract/test.md#running-the-tests), save `read_counter.masm` in `integration/tests/` and edit `counter_test.rs`:
+
+1. Build the counter with `.with_component(component.clone())` to keep the component for the script.
+2. In the failed wallet transaction, use `.build_transaction(sender.id())` to keep `sender` available.
+3. After the loop commits both increments, insert `let wallet = sender;` and the code below before `Ok(())`. Run the test again to check that the wallet reads `2`.
+
 ```rust
 use miden_protocol::{Felt, Word};
 use miden_standards::code_builder::CodeBuilder;
