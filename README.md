@@ -35,6 +35,26 @@ fresh worktree when checking a different input set.
 
 ---
 
+## Check a docs change
+
+After installing dependencies and preparing the upstream docs, run
+`npm run build:fast` for each PR. Preview the result with
+`npm run serve -- --dir .cache/docs-fast/site`.
+
+The preview renders Next at `/next/` and the latest stable release at `/`.
+It checks Markdown links and rendered routes, skips search indexing, Open Graph
+image generation and minification, and keeps its output separate from `build/`.
+Links to omitted snapshots use published URLs from Docusaurus metadata.
+Verify their anchors in the full build.
+
+Reuse the same prepared checkout for sequential checks. Webpack stores its
+preview cache in `.cache/docs-fast/webpack/`. If you change upstream inputs,
+prepare the new inputs before rebuilding.
+
+For a batch of related PRs, run `npm run build` once on the combined changes
+for final validation. This renders all releases and builds the search indexes.
+Deploy only the production output in `build/`.
+
 ## Documentation Dependency & Versioning Model
 
 This documentation site combines content **authored in this repo** with content **ingested from external Miden repositories**. Understanding this ownership model is critical for contributors.

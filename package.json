@@ -7,6 +7,8 @@
     "start": "docusaurus start",
     "prebuild": "npm run generate:og",
     "build": "docusaurus build",
+    "prebuild:fast": "node scripts/prepare-fast-build.mjs",
+    "build:fast": "docusaurus build --config docusaurus.fast.config.ts --no-minify --out-dir .cache/docs-fast/site",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",
     "clear": "docusaurus clear",

@@ -4,6 +4,6 @@
     "baseUrl": ".",
     "types": ["node", "@docusaurus/module-type-aliases", "@docusaurus/theme-classic"]
   },
-  "include": ["src/**/*", "docusaurus.config.ts", "sidebars.ts"],
+  "include": ["src/**/*", "docusaurus.config.ts", "docusaurus.fast.config.ts", "sidebars.ts"],
   "exclude": [".docusaurus", "build"]
 }
