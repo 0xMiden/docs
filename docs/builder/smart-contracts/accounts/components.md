@@ -1,216 +1,162 @@
 ---
 title: "Components"
 sidebar_position: 1
-description: "Define Miden account components using the #[component] macro — storage, methods, and auto-generated bindings."
+description: "Define a MASM account component, export procedures and initialize named storage from a Rust host."
 ---
 
 # Components
 
-Components are the building blocks of Miden accounts. Each component defines a [storage](./storage) layout, exposes public methods, and can be composed with other components on the same account — for example, a wallet component + an auth component + custom logic. This modularity lets you reuse a wallet component across many accounts and test components independently. Updating a deployed account replaces its complete account code and must preserve its storage layout; see [Account code upgrades](./account-operations#upgrade-account-code).
-
-## The `#[component]` macro
-
-A component has three Rust pieces: a `#[component_storage]` struct for storage fields, a `#[component]` trait for the public interface, and a `#[component] impl Trait for Storage` block for behavior:
-
-```rust
-use miden::{component, component_storage, felt, Felt, StorageMap, Word};
-
-#[component_storage]
-struct CounterContractStorage {
-    #[storage(description = "counter contract storage map")]
-    count_map: StorageMap<Word, Felt>,
-}
-
-#[component]
-trait CounterContract {
-    #[account_procedure]
-    fn get_count(&self) -> Felt;
-    #[account_procedure]
-    fn increment_count(&mut self) -> Felt;
-}
-
-#[component]
-impl CounterContract for CounterContractStorage {
-    fn get_count(&self) -> Felt {
-        let key = Word::new([felt!(0), felt!(0), felt!(0), felt!(1)]);
-        self.count_map.get(key)
-    }
-
-    fn increment_count(&mut self) -> Felt {
-        let key = Word::new([felt!(0), felt!(0), felt!(0), felt!(1)]);
-        let current_value: Felt = self.count_map.get(key);
-        let new_value = current_value + felt!(1);
-        self.count_map.set(key, new_value);
-        new_value
-    }
-}
-```
-
-The macros generate:
-
-1. **Public API exports** describing the component's callable methods
-2. **Storage metadata** mapping slot names to slot IDs (derived from the component package + field name)
-3. **Runtime bindings** for the Miden execution environment
+The [counter](../../get-started/your-first-smart-contract/create.md) has two public operations. A caller can read the count or increment it by one. It cannot choose the map key or write an arbitrary value through this interface. This page builds that boundary from the package manifest, MASM procedures and storage schema.
 
 ## Project manifest
 
-Every account component crate also needs a `miden-project.toml` next to `Cargo.toml`:
+Put `miden-project.toml` and `counter_account.masm` in `contracts/counter-account/` in the [Quick Start project](../../get-started/setup/installation.md#rust-project).
 
 ```toml title="miden-project.toml"
 [package]
-name = "counter-contract"
+name = "counter-account"
 version = "0.1.0"
 
 [lib]
+path = "counter_account.masm"
 kind = "account-component"
-namespace = "miden:counter-contract/counter-contract@0.1.0"
-path = "src/lib.rs"
+namespace = "counter_account::counter_contract"
 
 [dependencies]
-miden-core = "*"
-miden-protocol = "*"
+miden-core = { version = "0.36", linkage = "dynamic" }
+miden-protocol = { version = "0.17.2", linkage = "dynamic" }
 ```
 
-The namespace interface segment must match the kebab-cased `#[component]` trait name. For generated WIT dependencies, see [Cross-Component Calls](../cross-component-calls#2-generated-wit-dependency).
+The package name identifies the dependency. The namespace gives callers the path to its exports. The assembler resolves the dynamic dependencies against the libraries registered by the host. The manifest uses **MASM library versions**. In the template's `Cargo.lock`, the native host uses VM crates 0.36.7 and the protocol crate 0.19.0, which supplies the MASM library 0.17.2.
 
-## Storage struct
+## Define the procedures
 
-The storage struct defines the component's storage layout:
+The following three blocks form `counter_account.masm`, in order. Stack diagrams put the top element on the left. A capitalized word such as `COUNT_KEY` occupies four elements.
+
+### Private helper
+
+```masm
+use miden::core::sys
+use miden::protocol::active_account
+use miden::protocol::native_account
+
+const COUNT_MAP = word("counter_account::counter_contract::count_map")
+const COUNT_KEY = [0, 0, 0, 1]
+
+proc read_count
+    push.COUNT_KEY push.COUNT_MAP[0..2]
+    # [slot_id_suffix, slot_id_prefix, COUNT_KEY]
+    exec.active_account::get_map_item
+    # [count, 0, 0, 0]
+end
+```
+
+`proc` keeps the helper local to the module. Both public procedures use `exec.read_count` in their own execution context. The helper supplies the key and two elements of the [slot ID](./storage.md). An empty entry returns four zeros.
+
+### Read the count
+
+```masm
+# [pad(16)] -> [count, pad(15)]
+@account_procedure
+pub proc get_count() -> felt
+    exec.read_count
+    exec.sys::truncate_stack
+end
+```
+
+`pub proc` exports the procedure from the module. `@account_procedure` includes the export in the callable account interface. An ordinary public library helper without this attribute does not become an account entry point. The kernel uses a separate [`@auth_script` entry point](./authentication.md) to authorize the transaction.
+
+An account `call` takes the top 16 stack elements into a new execution context and returns 16 elements. `pad(n)` denotes unused positions whose values callers must ignore. Here `read_count` pushes a word above the frame. `truncate_stack` keeps the top 16 elements, including the result, and removes the excess below them.
+
+### Increment and return the new value
+
+```masm
+# [pad(16)] -> [count, pad(15)]
+@account_procedure
+pub proc increment_count() -> felt
+    exec.read_count add.1
+    dup.0 movdn.4
+    # [new_count, 0, 0, 0, new_count, ...]
+    push.COUNT_KEY push.COUNT_MAP[0..2]
+    exec.native_account::set_map_item
+    # [OLD_VALUE, new_count, ...]
+    dropw exec.sys::truncate_stack
+end
+```
+
+The write consumes the new word and returns the **previous** one. `dup.0 movdn.4` saves the new count below the word so that `dropw` exposes the correct result. On the first call the old word is zero and the result is `1`. The counter uses field addition. For bounded quantities, check the limit before adding, as in [Miden Bank](../../tutorials/miden-bank/index.md).
+
+## Initialize the component
+
+The name inside `word("…")` identifies storage. The host still needs to create that slot. In the template, `CounterPackages::build()` attaches a schema with word keys and scalar values to the account package **before** linking the note. The schema contributes to the package dependency commitment.
+
+In the template, start a test file at `integration/tests/first_increment.rs`. This helper initializes the map and checks the number of callable procedures.
 
 ```rust
-use miden::{component_storage, AccountId, Felt, StorageMap, StorageValue, Word};
+use integration::{
+    helpers::{counter_storage_slot, COUNTER_STORAGE_KEY},
+    packages::CounterPackages,
+};
+use miden_client::account::{AccountComponent, component::InitStorageData};
 
-#[component_storage]
-struct MyContractStorage {
-    #[storage(description = "owner account identifier")]
-    owner: StorageValue<Word>,
-
-    #[storage(description = "initialization flag")]
-    initialized: StorageValue<Word>,
-
-    #[storage(description = "user balances")]
-    balances: StorageMap<AccountId, Felt>,
+fn counter_component() -> anyhow::Result<AccountComponent> {
+    let packages = CounterPackages::build()?;
+    let mut storage = InitStorageData::default();
+    storage.insert_map_entry(counter_storage_slot()?, COUNTER_STORAGE_KEY, 0_u64)?;
+    let counter = AccountComponent::from_package(packages.account, &storage)?;
+    assert_eq!(counter.procedures().count(), 2);
+    Ok(counter)
 }
 ```
 
-### Storage fields
+Pass the returned component to [`AccountBuilder::with_component`](./introduction.md#composing-an-account). A host can also assemble MASM in memory with `CodeBuilder::compile_component_code` and pass explicit slots to `AccountComponent::new`, as in [MASM account components](../masm/account-components.md). That path supplies the initial storage directly.
 
-Each field must be either `StorageValue<T>` (single-slot) or `StorageMap<K, V>` (map-slot), annotated with `#[storage]`:
+## Call an installed procedure
 
-```rust
-#[storage(description = "human-readable description")]
-field_name: StorageValue<Word>,
+The increment note imports `counter_account::counter_contract` and links to the account package. Save this transaction script next to the Rust test. It uses the same interface on a fresh counter.
 
-#[storage(description = "human-readable description")]
-field_name: StorageMap<Word, Word>,
+```masm title="integration/tests/first_increment.masm"
+use counter_account::counter_contract
+
+@transaction_script
+pub proc main
+    dropw
+    call.counter_contract::increment_count
+    push.1 assert_eq.err="expected the first increment"
+    call.counter_contract::get_count
+    push.1 assert_eq.err="increment was not stored"
+end
 ```
 
-The `description` is optional and becomes part of the generated metadata. Slot IDs are derived from the component package name and the field name, so **renaming a field changes the slot ID**. Ordering does not matter, and `slot(N)` is not supported.
+The script ignores its argument word. Both calls take no data, so they can reuse the VM's padded stack. Save any value needed across a call in a local or below the 16-element frame. See [Cross-Component Calls](../cross-component-calls.md) for examples with arguments.
 
-## Trait and impl block — methods
-
-Declare callable methods on the `#[component]` trait, mark each one with `#[account_procedure]`, then implement that trait for the storage struct. Unmarked trait methods are not exported from the account interface. Authentication entrypoints use `#[auth_script]` instead; the two attributes cannot be combined.
-
-### Read methods (`&self`)
-
-Methods that take `&self` can read component storage but cannot mutate it through `self`:
+Append this test to `first_increment.rs`. The host links the script to the package and installs the component on an account with a test signer. The assertions inside the script check the return value and the stored count during execution.
 
 ```rust
-fn get_balance(&self, depositor: AccountId) -> Felt {
-    self.balances.get(depositor)
+use miden_standards::code_builder::CodeBuilder;
+use miden_testing::{Auth, MockChain};
+
+#[tokio::test]
+async fn first_increment() -> anyhow::Result<()> {
+    let counter = counter_component()?;
+    let script = CodeBuilder::default()
+        .with_dynamically_linked_package(counter.component_code())?
+        .compile_tx_script(include_str!("first_increment.masm"))?;
+
+    let mut builder = MockChain::builder();
+    let account = builder.add_existing_account_from_components(Auth::basic_falcon(), [counter])?;
+    let chain = builder.build()?;
+    chain.build_transaction(account.id())
+        .tx_script(script)
+        .build()?
+        .execute()
+        .await?;
+    Ok(())
 }
 ```
 
-### Write methods (`&mut self`)
+From the template root, run `cargo test --locked -p integration --test first_increment`. The test executes locally. To check the state after block inclusion, follow [Testing MASM with MockChain](../masm/testing-mockchain.md).
 
-Methods that take `&mut self` can update component storage and call mutating methods on `self`:
+Linking resolves procedure roots. The account must also expose those roots. Run the same script on a plain wallet and the first call fails with `ProcedureNotFound`. On a counter already at `1`, the first assertion fails and the attempted increment cannot commit.
 
-```rust
-fn deposit(&mut self, asset: Asset) {
-    self.add_asset(asset);
-}
-```
-
-### Private methods
-
-Helpers that are not declared on the `#[component]` trait are private. Define them on the storage struct with a normal inherent impl, then call them from the component trait implementation:
-
-```rust
-impl MyContractStorage {
-    fn require_initialized(&self) {
-        let state: Word = self.initialized.get();
-        assert!(state[0] == felt!(1));
-    }
-}
-
-#[component]
-impl MyContract for MyContractStorage {
-    fn do_something(&mut self) {
-        self.require_initialized();
-        // ...
-    }
-}
-```
-
-### Supported parameter and return types
-
-Public methods can use SDK types (`Felt`, `Word`, `Asset`, `AccountId`, `NoteIdx`) and custom types annotated with [`#[export_type]`](./custom-types).
-
-## Auto-generated methods
-
-The `#[component]` macro automatically provides methods on `self` for account operations.
-
-### Mutation methods (`&mut self`)
-
-```rust
-// Add an asset to the account vault
-self.add_asset(asset: Asset) -> Word
-
-// Remove an asset from the account vault
-self.remove_asset(asset: Asset) -> Word
-
-// Increment the account nonce (only inside #[auth_script])
-self.incr_nonce() -> Nonce
-```
-
-The kernel allows `incr_nonce` only from the account's authentication procedure,
-and only once per transaction. Calling it from an ordinary account procedure
-fails. Standard authentication components handle this increment automatically.
-
-### Read-only methods (`&self`)
-
-```rust
-// Get the account ID
-self.get_id() -> AccountId
-
-// Get the account nonce
-self.get_nonce() -> Nonce
-
-// Get the value word stored under an asset ID
-self.get_asset(asset_id: AssetId) -> Word
-
-// Check fungible or non-fungible asset ownership
-self.has_asset(asset_id: AssetId) -> bool
-
-// Compute commitment of account state changes
-self.compute_delta_commitment() -> Word
-
-// Check if a procedure was called during this transaction
-self.was_procedure_called(proc_root: Word) -> bool
-
-// Get storage and vault commitments
-self.get_vault_root() -> Word
-self.compute_commitment() -> Word // native account only
-self.compute_storage_commitment() -> Word
-// ... and more (see API Reference)
-```
-
-If storage or the vault has changed, `compute_delta_commitment` requires the
-nonce to have been incremented. Compute such a delta inside the authentication
-procedure after the increment; calling it earlier fails.
-
-For the full list of auto-generated methods, see [Account Operations](./account-operations). To export your own types for use in public method signatures, see [Custom Types](./custom-types).
-
-:::info API Reference
-Full API docs on docs.rs: [`miden`](https://docs.rs/miden/latest/miden/) (top-level — `#[component]` macro)
-:::
+An account combines the procedures of all its components. It needs one authentication procedure and at least one ordinary procedure, with at most 256 distinct roots in total. Check the whole interface for alternative ways to change protected state. [Account code upgrades](./account-operations.md#upgrade-account-code) replace the complete code and must preserve the storage layout.

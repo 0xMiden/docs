@@ -6,67 +6,73 @@ description: "Accounts are the primary actors in Miden — they store code, stat
 
 # What are Accounts?
 
-Accounts are the primary actors in Miden. Every entity on the network — wallets, smart contracts, token faucets — is an account. Unlike traditional blockchains where user wallets and smart contracts are fundamentally different, Miden treats them all as programmable accounts with the same structure.
+Wallets, smart contracts and token faucets are all accounts on Miden. Each account is an independent state machine. A transaction executes against one **native account** and can change that account's state. To transfer an asset to another account, the sender creates a [note](../notes/introduction.md) and the recipient consumes it in a separate transaction.
 
-Each account is an independent state machine. Most transactions execute locally on a client, while network accounts can instead be executed and proven by a network transaction builder. In both cases, correct execution is verified through a zero-knowledge proof. Accounts never share a global execution environment — they run in isolation, which enables parallel execution and privacy by default.
+Most transactions execute locally on a client. For [network accounts](./network-accounts.md), a network transaction builder can execute and prove transactions. In both cases the network verifies a proof of execution. Independent accounts can process transactions in parallel.
 
 ## Anatomy of an account
 
-Every account has an immutable identifier and four state elements:
+An account has an immutable identifier and four parts that can change over its lifetime.
 
-| Part | Description |
-|------|-------------|
-| **ID** | An immutable identifier that uniquely identifies the account |
-| **Code** | One or more [components](./components.md) that define the account's behavior — its public API and internal logic |
-| **Storage** | Persistent state — up to 255 typed [slots](./storage.md) of `StorageValue` or `StorageMap` |
-| **Vault** | The fungible and non-fungible assets the account holds |
-| **Nonce** | A counter that increments by one in every state-changing transaction, providing replay protection |
+| Part | What it tells you |
+| --- | --- |
+| **ID** | Which account a note targets or a client wants to read |
+| **Code** | Which procedures the account exposes, including its authentication procedure |
+| **Storage** | What the application remembers across transactions, in up to 255 named [value or map slots](./storage.md) |
+| **Vault** | Which fungible and non-fungible assets the account actually holds |
+| **Nonce** | How the account distinguishes successive states. Changes to code, storage or assets require an increment. `AuthSingleSig` also increments it on a read-only script. |
 
-For public accounts, the network stores the full account state. For private accounts, it stores only a commitment to the account state — computed from the ID, nonce, vault root, storage commitment, and code commitment — while the full state remains offchain and must be maintained by the user (see [account design](/reference/protocol/account/)).
+The distinction between storage and the vault matters in [Miden Bank](../../tutorials/miden-bank/index.md). A deposit of 1,000 units adds the asset to the bank's vault and credits 1,000 to the depositor's map entry. Changing the entry alone would leave the bank without the corresponding funds.
 
-## Components, not contracts
+## Composing an account
 
-On Ethereum, a smart contract is a single monolithic unit of code deployed to an address. On Miden, accounts are composed of **components** — reusable modules that each contribute their own storage layout and exported procedures.
+A [component](./components.md) contributes procedures and, optionally, storage. For example, the standard wallet exposes a procedure that payment notes call to deposit assets. Here is the body of that procedure with its MASM imports.
 
-```rust
-use miden::{component, component_storage, Asset};
+```masm
+use {Asset} from miden::protocol::types
+use miden::protocol::native_account
 
-#[component_storage]
-struct MyWalletStorage;
-
-#[component]
-trait MyWallet {
-    #[account_procedure]
-    fn receive_asset(&mut self, asset: Asset);
-}
-
-#[component]
-impl MyWallet for MyWalletStorage {
-    fn receive_asset(&mut self, asset: Asset) {
-        self.add_asset(asset);
-    }
-}
+# [ASSET_ID, ASSET_VALUE, pad(8)] -> [pad(16)]
+@account_procedure
+pub proc receive_asset(asset: Asset)
+    exec.native_account::add_asset dropw
+end
 ```
 
-An account can have multiple components. For example, a DeFi account might combine a wallet component (for holding assets), an auth component (for signature verification), and custom application logic — all in a single account. Components communicate with each other through [cross-component calls](../cross-component-calls.md) using WIT (WebAssembly Interface Types) bindings.
+The two words describe the asset's ID and value. The vault operation returns the resulting value. The wallet discards it because the caller expects no result.
+
+Use the native Rust client to combine existing components. Given an assembled `counter` component, an `AuthSingleSig` called `auth` and a fresh 32-byte `seed`, this builds a signed variant of the [Quick Start counter](../../get-started/your-first-smart-contract/index.md).
+
+```rust
+use miden_client::account::{AccountBuilder, AccountType, component::BasicWallet};
+
+let account = AccountBuilder::new(seed)
+    .account_type(AccountType::Public)
+    .with_component(auth)
+    .with_component(BasicWallet)
+    .with_component(counter)
+    .build()?;
+```
+
+`BasicWallet` already includes `receive_asset`. Install it only once. The counter supplies `get_count` and `increment_count`. [Authentication](./authentication.md) requires the owner's signature for the whole transaction, including increments. The Quick Start's `NoAuth` demonstration instead allows anyone to act on the counter, including spending its assets.
 
 ## Account types
 
-Accounts are configured with `AccountType`, which controls state visibility:
+`AccountType` selects state visibility. The components determine what the account can do. For example, a faucet uses a `FungibleFaucet` component and token policy configuration.
 
-| Type | Description |
-|------|-------------|
-| `AccountType::Public` | Full state is stored onchain and visible to everyone — suitable for shared protocols like DEXs and faucets |
-| `AccountType::Private` | Only a state commitment is stored onchain — the actual data stays with the account owner |
+| Type | What the network stores |
+| --- | --- |
+| `AccountType::Public` | Full state, which other clients can read |
+| `AccountType::Private` | A commitment to the state. The owner must retain the full state offchain. |
 
-Wallet, contract, and faucet roles are determined by the account's components and options, not by separate account-type enum variants. For example, a fungible faucet is a public or private account that includes the `FungibleFaucet` component and token policy configuration.
+The state commitment binds the ID, nonce, vault root, storage commitment and code commitment. A public account can still require a signature for every update.
 
 ## How accounts differ from EVM contracts
 
 | | EVM | Miden |
-|---|---|---|
-| **Execution** | Every validator re-executes every transaction | A client or network transaction builder executes; the network verifies a ZK proof |
-| **State visibility** | All state variables are public onchain | Private accounts expose commitments; public accounts store their full state onchain |
-| **Code structure** | Monolithic contract deployed to an address | Multiple reusable components composed into one account |
-| **Identity** | Wallets are EOAs, contracts are separate | Everything is an account — wallets are smart contracts |
-| **Failure** | `revert` consumes gas, leaves an onchain trace | Invalid execution cannot produce a proof, so no failed transaction is submitted onchain |
+| --- | --- | --- |
+| **Execution** | Validators re-execute transactions | A client or network builder executes and proves the transaction |
+| **State visibility** | Onchain storage is publicly readable | An account can keep state private |
+| **Code structure** | Contract code at an address | Reusable components combined into one account interface |
+| **Identity** | Externally owned accounts and contract accounts | Programmable accounts, including wallets |
+| **Failure** | A reverted transaction can consume gas onchain | A failed local execution produces no valid proof or committed update |
