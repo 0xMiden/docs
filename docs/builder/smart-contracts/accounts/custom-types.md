@@ -34,7 +34,9 @@ pub enum Status : u8 {
 }
 ```
 
-The discriminant selects the variant. Both `0` and `1` fit in a single field element. So does `2`, which fits in a byte but has no meaning here. A procedure must reject it explicitly. If a variant carries data, agree on the payload positions and which positions must be zero for each tag.
+A MASM enum stores only an integer tag (the discriminant). Both `0` and `1` fit in a single field element. So does `2`, which fits in a byte but has no meaning here. A procedure must reject it explicitly.
+
+Pass any associated data in separate fields, as in `Policy` below. Specify which fields must be zero for each tag.
 
 ## Nested types
 
