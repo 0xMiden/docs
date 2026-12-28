@@ -14,8 +14,8 @@ Docusaurus v3 documentation site for the Miden ecosystem. Deployed at docs.miden
 
 ## Commands
 ```bash
-npm run build:fast     # Local PR check for Next and the latest stable release
-npm run build          # Full production build for final validation and deployment
+npm run build:fast     # Preview Next and the latest stable release
+npm run build          # Full production build
 npm run start          # Dev server with hot reload
 npm run typecheck      # TypeScript check
 npm run clear          # Clear Docusaurus cache (if builds are stale)
@@ -23,15 +23,11 @@ npm run generate:og    # Regenerate static Open Graph images
 ```
 
 ## Rules
-- Run `npm run build:fast` for each docs PR after preparing the upstream inputs.
-  Keep the prepared checkout and its Webpack cache between checks. Run builds
-  sequentially in that checkout.
-- For a group of related PRs, run `npm run build` once on their combined changes
-  at the end. Use that result to check archived versions, search and production assets.
+- Run `npm run build:fast` per PR and `npm run build` once on the combined changes.
 - **Always verify URLs** — `curl -sL -o /dev/null -w "%{http_code}" <url>` before adding/changing links
 - **Broken links**: `onBrokenLinks: "warn"` in config — treat warnings as errors for PRs
 - Math: uses remark-math + rehype-katex for LaTeX
-- The full build creates local search indexes. Fast previews omit search.
+- Algolia search is configured
 
 ## Conventions
 - Conventional commits: `docs:`, `fix:`, `feat:`
