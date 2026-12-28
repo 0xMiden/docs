@@ -1,185 +1,175 @@
 ---
 title: "Storage"
 sidebar_position: 2
-description: "Persistent state management with StorageValue slots and StorageMaps in Miden smart contracts."
+description: "Read and write named value and map slots in MASM, including packed words, map keys and initial values."
 ---
 
 # Storage
 
-Miden accounts have persistent storage organized into up to 255 name-addressable slots. Each slot holds either a single typed value (via `StorageValue<T>`) or a key-value map (via `StorageMap<K, V>`). Slots are identified by `StorageSlotId` values derived from the component package name, component interface, and field name. Renaming any of these changes the slot ID and is a breaking change for stored data.
+A counter needs one number. A bank needs a balance for each depositor and asset. Both can use a **map slot**, but they choose different keys. For a setting that applies to the whole account, such as the bank's initialization flag, use a **value slot**.
 
 ## Storage slots
 
-An account can have up to **255 storage slots**. Each slot is declared as a field on your component struct:
+An account has up to **255 slots** across all components. Each slot has a name, a kind and a value or map. The host can supply these slots directly to `AccountComponent::new` or build them from a [package schema](./components.md#initialize-the-component). For example, the following Rust creates empty slots with the [Miden Bank](../../tutorials/miden-bank/index.md) layout.
 
 ```rust
-use miden::{component_storage, StorageMap, StorageValue, Word};
+use miden_protocol::account::{StorageSlot, StorageSlotName};
 
-#[component_storage]
-struct MyContractStorage {
-    #[storage(description = "configuration")]
-    config: StorageValue<Word>,
-
-    #[storage(description = "user balances")]
-    balances: StorageMap<Word, Word>,
-}
+let slots = vec![
+    StorageSlot::with_empty_value(StorageSlotName::new("bank_account::bank::initialized")?),
+    StorageSlot::with_empty_map(StorageSlotName::new("bank_account::bank::balances")?),
+];
 ```
-Field ordering does not matter, and `slot(N)` is not supported.
 
-## StorageValue — Single-slot storage
+The following MASM excerpts use the same names. Start the component with these imports and constants.
 
-A `StorageValue<T>` stores a single typed value at a fixed slot. It provides `get()` and `set()` methods. Note that `set()` returns the **previous** slot value, not the value written.
+```masm
+use miden::core::sys
+use miden::protocol::active_account
+use miden::protocol::native_account
+use {AccountId, Asset} from miden::protocol::types
+
+const FLAG = word("bank_account::bank::initialized")
+const BALANCES = word("bank_account::bank::balances")
+```
+
+`word("…")` hashes the name. `push.FLAG[0..2]` places its first two elements on the stack as `[slot_id_suffix, slot_id_prefix]`, top first. Reordering the Rust vector leaves the IDs unchanged. Renaming a slot changes its ID and breaks readers of the old layout. The slot name and the key **within** a map are separate inputs.
+
+## Value slots
 
 ### Reading
 
-```rust
-pub fn get_config(&self) -> Word {
-    self.config.get()
-}
+The bank reads a whole word and checks the flag in element zero. This private helper consumes the flag with `assert` and drops the remaining three elements.
 
-pub fn is_initialized(&self) -> bool {
-    let state: Word = self.initialized.get();
-    state[0] == felt!(1)
-}
+```masm
+proc require_initialized()
+    push.FLAG[0..2] exec.active_account::get_item
+    # [initialized, 0, 0, 0, ...]
+    assert.err="bank not initialized" drop drop drop
+end
 ```
 
 ### Writing
 
-`set()` returns the **previous value**:
+```masm
+# [pad(16)] -> [pad(16)]
+@account_procedure
+pub proc initialize()
+    push.FLAG[0..2] exec.active_account::get_item
+    assertz.err="bank already initialized" drop drop drop
 
-```rust
-pub fn initialize(&mut self) {
-    let old: Word = self.initialized.set(
-        Word::from([felt!(1), felt!(0), felt!(0), felt!(0)])
-    );
-    // old contains the previous value of the slot
-}
+    push.0.0.0.1 push.FLAG[0..2]
+    # [slot_id_suffix, slot_id_prefix, 1, 0, 0, 0, ...]
+    exec.native_account::set_item dropw
+end
 ```
+
+The first call changes the zero word to `[1, 0, 0, 0]`. The separate scalar pushes put the last scalar on top. `set_item` returns the **old word**, which `dropw` discards. A second call reads the new flag and fails with `bank already initialized`, even within the same transaction.
+
+The flag prevents repeated initialization. The account's authentication policy determines who can authorize the first call. The bank's deposit and withdrawal procedures call `exec.require_initialized` before moving funds.
 
 ### Packing multiple values
 
-Since each slot holds a `Word` (4 Felts), pack related values together:
+A value slot can hold four related fields. For example, give a separate limits component a value slot named `demo::limits::config`. These helpers store two unsigned 32-bit limits and return either the previous word or the current per-transaction limit.
 
-```rust
-// Store limits as [max_per_tx, daily_max, 0, 0]
-pub fn set_limits(&mut self, max_per_tx: u64, daily_max: u64) {
-    self.limits.set(Word::from([
-        Felt::new(max_per_tx).unwrap(),
-        Felt::new(daily_max).unwrap(),
-        felt!(0),
-        felt!(0),
-    ]));
-}
+```masm
+use miden::protocol::active_account
+use miden::protocol::native_account
 
-// Read individual fields
-pub fn get_max_per_tx(&self) -> u64 {
-    let limits: Word = self.limits.get();
-    limits[0].as_canonical_u64()
-}
+const CONFIG = word("demo::limits::config")
+
+# [per_tx, per_day] -> [OLD_CONFIG]
+proc set_limits(per_tx: u32, per_day: u32) -> word
+    u32assert2
+    push.0.0 movup.3 movup.3
+    # [per_tx, per_day, 0, 0]
+    push.CONFIG[0..2] exec.native_account::set_item
+end
+
+# [] -> [per_tx]
+proc get_max_per_tx() -> u32
+    push.CONFIG[0..2] exec.active_account::get_item
+    movdn.3 drop drop drop
+end
 ```
 
-## StorageMap — Key-value storage
+With `[25, 100]` on entry, the stored word is `[25, 100, 0, 0]`. The getter keeps `25`. The setter checks that both numbers fit in 32 bits. To require `per_day >= per_tx`, add the comparison in [Custom Types](./custom-types.md#nested-types) before writing. Authorize changes to the limits and enforce them when spending.
 
-A `StorageMap<K, V>` stores typed key-value pairs where keys and values can be converted to and from `Word`. It provides `get()` and `set()` methods.
+## Map slots
+
+Maps associate a four-element key with a four-element value. An absent key reads as the zero word. Writing the zero word clears the entry. If your application must distinguish “present with zero” from “absent”, reserve a presence flag in the value.
 
 ### Reading from a map
 
-```rust
-// With StorageMap<AccountId, Felt>, get returns a Felt.
-pub fn get_balance(&self, account_id: AccountId) -> Felt {
-    self.balances.get(account_id)
-}
+Continue the bank module with this key builder and getter. A depositor arrives as `[suffix, prefix]`. An asset occupies two words, its ID followed by its value. The bank deliberately puts the depositor **prefix first** in the map key.
+
+```masm
+# [suffix, prefix, ID, VALUE, ...] -> [KEY, ID, VALUE, ...]
+proc balance_key()
+    dup.4 dup.6
+    # [id3, id2, suffix, prefix, ID, VALUE, ...]
+    movup.2 movup.3
+    # [prefix, suffix, id3, id2, ID, VALUE, ...]
+end
+
+# [suffix, prefix, ID, VALUE, pad(6)] -> [amount, pad(15)]
+@account_procedure
+pub proc get_depositor_balance(depositor: AccountId, asset: Asset) -> felt
+    exec.balance_key
+    push.BALANCES[0..2] exec.active_account::get_map_item
+    # [amount, 0, 0, 0, ID, VALUE, pad(6)]
+    movdn.11 dropw dropw drop drop drop
+    exec.sys::truncate_stack
+end
 ```
 
-Scalar `Felt` map values are encoded in the low word limb (`[value, 0, 0, 0]`). This is handled by the typed `StorageMap<K, Felt>` conversion. For a full `Word` value, declare the map value type as `Word`:
-
-```rust
-// Get the full Word value
-let full_value: Word = self.my_map.get(key);
-```
+The getter moves the amount below the eleven elements it discards, leaving `[amount, pad(15)]` for the caller. In Rust, use `asset.to_id_word()` for a `FungibleAsset` and copy elements 3 and 2 in that order. Element 2 includes asset metadata. Replacing it with the raw faucet suffix would select a different entry.
 
 ### Writing to a map
 
-`set()` returns the **previous value**:
+When updating a balance, keep a copy of the key. These two bank helpers load and save **full words**. The calling procedure checks the sender and asset and changes the amount between the two calls.
 
-```rust
-pub fn set_balance(&mut self, account_id: AccountId, amount: Felt) {
-    let old: Felt = self.balances.set(account_id, amount);
-    // old contains the previous balance
-}
+```masm
+# [suffix, prefix, ID, VALUE, ...] -> [BALANCE, KEY, ID, VALUE, ...]
+proc load_entry()
+    exec.balance_key
+    dupw push.BALANCES[0..2] exec.active_account::get_map_item
+end
+
+# [BALANCE, KEY, ID, VALUE, ...] -> [ID, VALUE, ...]
+proc save_entry()
+    swapw push.BALANCES[0..2]
+    # [slot_id_suffix, slot_id_prefix, KEY, BALANCE, ID, VALUE, ...]
+    exec.native_account::set_map_item dropw
+end
 ```
 
-### Map with Word values
-
-```rust
-pub fn store_data(&mut self, key: Word, value: Word) {
-    let old: Word = self.data_map.set(key, value);
-}
-
-pub fn read_data(&self, key: Word) -> Word {
-    self.data_map.get(key)
-}
-```
+`dupw` saves the key for the write. `swapw` puts it above the new balance. The setter returns the previous balance word, so dropping it exposes the asset for the vault operation. The bank credits only the active note's sender. Exposing a public setter that accepts an arbitrary depositor and balance would bypass that check.
 
 ## Storage layout conventions
 
-Each slot and each Felt within a Word can be documented with inline comments on the struct:
+Document each name, kind and word layout together. A word constant such as `[0, 0, 0, 1]` pushes element zero on top. This differs from a sequence of scalar pushes such as `push.0.0.0.1`.
 
-```rust
-use miden::{component_storage, StorageMap, StorageValue, Word};
-
-#[component_storage]
-struct TokenVaultStorage {
-    /// Config slot:
-    /// [0] = max_supply (u64)
-    /// [1] = is_paused (0 or 1)
-    /// [2] = decimals
-    /// [3] = unused
-    #[storage(description = "vault configuration")]
-    config: StorageValue<Word>,
-
-    /// State slot:
-    /// [0] = total_supply (u64)
-    /// [1] = total_holders (u64)
-    /// [2] = last_mint_block
-    /// [3] = unused
-    #[storage(description = "vault state")]
-    state: StorageValue<Word>,
-
-    /// Balance map slot:
-    /// Key: [account_prefix, account_suffix, 0, 0]
-    /// Value: [balance, last_activity_block, 0, 0]
-    #[storage(description = "user balances")]
-    balances: StorageMap<Word, Word>,
-}
-```
+| Slot | Kind | Key | Value |
+| --- | --- | --- | --- |
+| `bank_account::bank::initialized` | Value | — | `[flag, 0, 0, 0]` |
+| `bank_account::bank::balances` | Map | `[prefix, suffix, id3, id2]` | `[amount, 0, 0, 0]` |
+| `counter_account::counter_contract::count_map` | Map | `[0, 0, 0, 1]` | `[count, 0, 0, 0]` |
 
 ## Low-level storage access
 
-Direct storage access outside the component traits uses the bindings. Use the
-ID of a value slot for `value_slot_id` and the ID of a map slot for
-`map_slot_id`; map operations reject value slots:
+Use `active_account` for current reads and `native_account` for writes and transaction-start snapshots. Map operations require a map slot. Passing `FLAG` to `get_map_item` fails even if the requested key is zero.
 
-```rust
-use miden::storage;
+For example, this additional helper in the bank module takes a key and returns the initial flag and balance words. The map read consumes the slot ID and the key. The value read then places the flag above the balance.
 
-// Direct slot access
-let value: Word = storage::get_item(value_slot_id);
-let old: Word = storage::set_item(value_slot_id, new_value);
-
-// Direct map access
-let value: Word = storage::get_map_item(map_slot_id, &key);
-let old: Word = storage::set_map_item(map_slot_id, key, value);
-
-// Initial values (at transaction start)
-let initial: Word = storage::get_initial_item(value_slot_id);
-let initial: Word = storage::get_initial_map_item(map_slot_id, &key);
+```masm
+# [KEY] -> [INITIAL_FLAG, INITIAL_BALANCE]
+proc initial_values(key: word) -> (word, word)
+    push.BALANCES[0..2] exec.native_account::get_initial_map_item
+    push.FLAG[0..2] exec.native_account::get_initial_item
+end
 ```
 
-`get_item` and `get_map_item` read the current values. `get_initial_item` and `get_initial_map_item` read the values from the start of the transaction, while `set_item` and `set_map_item` return the values immediately before the write.
+Suppose a balance starts at `10` and two writes set it to `15` and then `9`. The setters return `10` and `15`. After both writes, `get_map_item` reads `9` while `get_initial_map_item` still reads `10`. The same distinction applies to value slots.
 
-For Felt and Word conversion details, see [Types](../types). To export your own types for public APIs, see [Custom Types](./custom-types). For common storage patterns like access control and rate limiting, see [Patterns](../patterns).
-
-:::info API Reference
-Full API docs on docs.rs: [`miden::storage`](https://docs.rs/miden/latest/miden/storage/)
-:::
+See [Types](../types.md) for word representation, [Custom Types](./custom-types.md) for field layouts and [Patterns](../patterns.md) for a spending policy that checks storage before moving assets.

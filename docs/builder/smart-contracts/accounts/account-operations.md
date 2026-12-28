@@ -1,71 +1,78 @@
 ---
 title: "Account Operations"
 sidebar_position: 4
-description: "Query account state and mutate the vault using self methods in Miden components."
+description: "Query account state, move vault assets in MASM and read or upgrade a public account with the Rust client."
 ---
 
 # Account Operations
 
-The `#[component]` macro automatically provides methods on `self` for interacting with the current account during a transaction. Read-only queries are available on `&self`, and mutations (add/remove assets, increment nonce) require `&mut self`.
+During a transaction, the **native account** is the account whose state can change. The **active account** is the one whose procedures are executing. They normally coincide. A [foreign account call](../cross-component-calls.md) temporarily makes the foreign account active for reads.
 
-## Read-only queries (`&self`)
+## Read-only queries
 
-```rust
-#[component]
-impl MyAccount for MyAccountStorage {
-    fn check_state(&self, asset_id: AssetId) {
-        // Account identity
-        let id: AccountId = self.get_id();
-        let nonce: Nonce = self.get_nonce();
+Use `exec` inside an account procedure to query the protocol. For example, compare an asset's value at transaction start with its current value on the native account.
 
-        // Vault queries
-        let value: Word = self.get_asset(asset_id);
-        let initial_value: Word = native_account::get_initial_asset(asset_id);
-        let has_asset: bool = self.has_asset(asset_id);
-        let root: Word = self.get_vault_root();
-        let initial_root: Word = native_account::get_initial_vault_root();
+```masm
+use miden::core::sys
+use {AssetId, AssetValue} from miden::protocol::types
+use miden::protocol::active_account
+use miden::protocol::native_account
 
-        // Commitment queries (compute_commitment requires the native account)
-        let commitment: Word = self.compute_commitment();
-        let initial_commit: Word = native_account::get_initial_commitment();
-        let storage: Word = self.compute_storage_commitment();
-        let initial_storage: Word = native_account::get_initial_storage_commitment();
-        let code: Word = self.get_code_commitment();
-
-        // Procedure queries
-        let count: u32 = self.get_num_procedures();
-        let proc_root: Word = self.get_procedure_root(0);
-        let exists: bool = self.has_procedure(proc_root);
-    }
-}
+# [ASSET_ID, pad(12)] -> [CURRENT, INITIAL, pad(8)]
+@account_procedure
+pub proc asset_values(id: AssetId) -> (AssetValue, AssetValue)
+    dupw exec.native_account::get_initial_asset
+    # [INITIAL, ASSET_ID, ...]
+    swapw exec.active_account::get_asset
+    exec.sys::truncate_stack
+end
 ```
 
-## Mutations (`&mut self`)
+Each query consumes one ID word and returns one value word. Duplicating the ID adds four elements, so `truncate_stack` restores the 16-element frame with both results on top. For a fungible asset with 100 units at the start and 40 sent so far, the two results are `[60, 0, 0, 0]` and `[100, 0, 0, 0]`. An absent asset reads as the zero word. Use `has_asset` if you only need a presence check.
 
-```rust
-#[component]
-impl MyAccount for MyAccountStorage {
-    fn receive_asset(&mut self, asset: Asset) {
-        // Add an asset to the vault — returns the resulting value word
-        let stored_value: Word = self.add_asset(asset);
-    }
+These are the most common account queries. Each row gives the top of the stack before and after the call. `[]` means the procedure takes no arguments.
 
-    fn send_asset(&mut self, asset: Asset, note_idx: NoteIdx) {
-        // Remove an asset from the vault — returns the resulting value word
-        // Proof generation fails if the asset doesn't exist or insufficient balance
-        self.remove_asset(asset);
-        output_note::add_asset(asset, note_idx);
-    }
-}
+| Procedure in `active_account` | Input | Result |
+| --- | --- | --- |
+| `get_id` | `[]` | `[suffix, prefix]` |
+| `get_nonce` | `[]` | `[nonce]` |
+| `get_asset`, `has_asset` | `[ASSET_ID]` | `[ASSET_VALUE]` or `[present]` |
+| `get_vault_root`, `compute_storage_commitment`, `get_code_commitment` | `[]` | One word for the selected part of the account |
+| `get_num_procedures` | `[]` | `[count]` |
+| `get_procedure_root` | `[index]` | `[PROC_ROOT]` |
+| `has_procedure` | `[PROC_ROOT]` | `[present]` |
+
+Use `has_procedure` to check availability when you know a procedure root. To ask whether the kernel recorded a call, use `native_account::was_procedure_called`. Add this helper to the module above to look up a native account procedure by index.
+
+```masm
+# [index] -> [was_called]
+proc was_called_at(index: u8) -> i1
+    exec.active_account::get_procedure_root
+    exec.native_account::was_procedure_called
+end
 ```
 
-:::warning
-The nonce must be incremented for any transaction that modifies account state. Without it, the same transaction could be replayed.
-:::
+Use an index below `get_num_procedures`. Index zero identifies the authentication procedure, so `push.0 exec.was_called_at` returns `0` before authentication begins. The flag records tracked native calls. A call that only reads the ID through `get_id` is untracked, as are calls made from authentication. A zero flag therefore tells you less than a full execution trace.
+
+| Procedure in `native_account` | Input | Result |
+| --- | --- | --- |
+| `get_initial_asset`, `has_initial_asset` | `[ASSET_ID]` | Initial value word or presence flag |
+| `get_initial_vault_root`, `get_initial_storage_commitment`, `get_initial_commitment` | `[]` | Initial vault, storage or account commitment |
+| `compute_commitment` | `[]` | Current native account commitment |
+| `compute_delta_commitment` | `[]` | Commitment to the account changes |
+| `was_procedure_called` | `[PROC_ROOT]` | `[was_called]` |
+
+If the vault or storage has a net change or a code upgrade is pending, computing the delta before incrementing the nonce fails. Compute that delta inside [authentication](./authentication.md#nonce-management) after the increment. On an existing account, writing a new slot value and restoring the [initial value](./storage.md#low-level-storage-access) leaves that slot out of the delta.
+
+## Mutations
+
+A complete asset occupies two words, `[ASSET_ID, ASSET_VALUE]`. Both `native_account::add_asset` and `native_account::remove_asset` consume these words and return the **resulting vault value**. A transfer needs the original asset to fund an output note, so keep a copy before removing it.
+
+Only the authentication procedure can call `native_account::incr_nonce`, once per transaction. An ordinary wallet procedure can move assets, then let the account's authentication procedure authorize the resulting changes.
 
 ## Read a public account from the Rust client
 
-For a header and proofs of specific assets, pass the account ID and fetch policy in a single RPC request:
+With a configured `NodeRpcClient` called `rpc`, request a public account header and proofs for specific assets in a single call.
 
 ```rust
 use miden_client::rpc::domain::account::{AccountFetch, GetAccountRequest, VaultFetch};
@@ -83,7 +90,7 @@ For a transaction that reads another public account, pass the same policy to `Fo
 
 You can replace the code of an existing account. Install `UpgradeManager` (`miden_standards::account::upgrade`) and an `Authority` when creating an account that should support upgrades. The manager exposes the account procedure that starts the upgrade and checks authorization through the authority.
 
-For a deployed user account with `UpgradeManager` and `Authority::AuthControlled`, the Rust client can build the upgrade request from the new `AccountCode`:
+For a deployed user account with `UpgradeManager` and `Authority::AuthControlled`, the Rust client can build the upgrade request from the new `AccountCode`. The last line submits the transaction to the configured network.
 
 ```rust
 use miden_client::transaction::TransactionRequestBuilder;
@@ -94,78 +101,60 @@ let request = TransactionRequestBuilder::new().build_account_code_upgrade(new_co
 client.submit_new_transaction(account_id, request).await?;
 ```
 
-The old code authenticates the transaction; the new code takes effect after authentication. An account cannot be upgraded in its creation transaction, and only one upgrade may be pending per transaction.
+The old code authenticates the transaction. The new code takes effect after authentication. An account cannot be upgraded in its creation transaction, and only one upgrade may be pending per transaction.
 
 :::warning Preserve the storage layout
-Code upgrades leave storage untouched. The new code must use the existing slots and their layouts; the kernel does not check that compatibility. Keep `UpgradeManager`, or another authorized account procedure that calls `native_account::upgrade`, in the new code if future upgrades should remain possible.
+Code upgrades leave storage untouched. The new code must use the existing slots and their layouts. The kernel does not check that compatibility. Keep `UpgradeManager`, or another authorized account procedure that calls `native_account::upgrade`, in the new code if future upgrades should remain possible.
 :::
 
-At the MASM level, `native_account::upgrade` takes `[NEW_CODE_COMMITMENT, STORAGE_UPGRADE_COMMITMENT]`; the storage word must be empty. The host must also receive the new code. The request builder above supplies it, while a custom request can use `.account_code_upgrade(new_code)` alongside its upgrade script.
+At the MASM level, `native_account::upgrade` takes `[NEW_CODE_COMMITMENT, STORAGE_UPGRADE_COMMITMENT]`. The storage word must be empty. The host must also receive the new code. The request builder above supplies it, while a custom request can use `.account_code_upgrade(new_code)` alongside its upgrade script.
 
-Owner- or role-controlled upgrades must arrive through a note whose sender has the required authority. For network accounts, use an [UpgradeNote](./network-accounts#upgrade-a-network-account) with owner- or role-controlled access.
+Owner- or role-controlled upgrades must arrive through a note whose sender has the required authority. For network accounts, use an [UpgradeNote](./network-accounts.md#upgrade-a-network-account) with owner- or role-controlled access.
 
 ## When proof generation fails
 
-Several operations cause proof generation to fail if preconditions aren't met:
+A failed assertion stops execution. The client cannot produce a valid proof of that execution or commit the proposed changes. Check the original execution error before investigating network submission.
 
-| Operation | Fails when |
-|-----------|-----------|
-| `remove_asset(asset)` | Asset not in vault or insufficient balance |
-| `get_procedure_root(index)` | Index out of bounds |
-| Any `assert!()` | Condition is false |
-| Transaction body (overall) | No state change occurred **and** no notes were consumed |
+| Operation | Failure condition |
+| --- | --- |
+| `native_account::remove_asset` | Missing asset or insufficient balance |
+| `active_account::get_procedure_root` | Index outside the account's procedure list |
+| `assert` | Top element differs from `1` |
+| `native_account::incr_nonce` | Called outside authentication or a second time |
+| Kernel epilogue | Empty account patch **and** no input notes consumed |
 
-When proof generation fails:
-1. The ZK circuit cannot produce a valid proof
-2. The transaction is rejected **before reaching the network**
-3. No state changes occur
-4. The client receives an error describing the failure
-
-The last row is enforced at end-of-execution by the VM kernel rather than mid-execution: a transaction that mutates no account state (storage, vault, or nonce) **and** consumes no notes is rejected. See [Empty Transaction](../../tutorials/helpers/pitfalls#empty-transaction-no-state-change-no-notes) for the recommended pattern.
+During the epilogue, the kernel runs authentication and then checks for an empty transaction. A signature component that increments the nonce changes the account even if the script only reads it. A test account whose authentication does nothing can instead hit the [empty transaction error](../../tutorials/helpers/pitfalls.md#empty-transaction-no-state-change-no-notes).
 
 ## Example: ManagedWallet
 
-```rust
-#![no_std]
-#![feature(alloc_error_handler)]
+This component reuses the standard payment-note receiver and note creator. It exposes `send_asset` for moving an asset to an existing output note and `asset_value` for reading the vault.
 
-use miden::{component, component_storage, output_note, Asset, AssetId, NoteIdx, Word};
+```masm
+use {Asset, AssetId, AssetValue} from miden::protocol::types
+use miden::protocol::active_account
+use miden::protocol::native_account
+use miden::protocol::output_note
 
-#[component_storage]
-struct ManagedWalletStorage;
+pub use {receive_asset} from miden::standards::wallets::basic
+pub use {create_note} from miden::standards::note::note_creator
 
-#[component]
-trait ManagedWallet {
-    #[account_procedure]
-    fn receive_asset(&mut self, asset: Asset);
-    #[account_procedure]
-    fn send_asset(&mut self, asset: Asset, note_idx: NoteIdx);
-    #[account_procedure]
-    fn asset_value(&self, asset_id: AssetId) -> Word;
-}
+# [ASSET_ID, ASSET_VALUE, note_idx, pad(7)] -> [pad(16)]
+@account_procedure
+pub proc send_asset(asset: Asset, note_idx: u16)
+    dupw.1 dupw.1
+    # [ASSET_ID, ASSET_VALUE, ASSET_ID, ASSET_VALUE, note_idx, ...]
+    exec.native_account::remove_asset dropw
+    # [ASSET_ID, ASSET_VALUE, note_idx, ...]
+    exec.output_note::add_asset
+end
 
-#[component]
-impl ManagedWallet for ManagedWalletStorage {
-    /// Receive an asset into the vault.
-    fn receive_asset(&mut self, asset: Asset) {
-        self.add_asset(asset);
-    }
-
-    /// Send an asset to an output note, with balance check.
-    fn send_asset(&mut self, asset: Asset, note_idx: NoteIdx) {
-        self.remove_asset(asset);
-        output_note::add_asset(asset, note_idx);
-    }
-
-    /// Read the value word stored under an asset ID.
-    fn asset_value(&self, asset_id: AssetId) -> Word {
-        self.get_asset(asset_id)
-    }
-}
+# [ASSET_ID, pad(12)] -> [ASSET_VALUE, pad(12)]
+@account_procedure
+pub proc asset_value(id: AssetId) -> AssetValue
+    exec.active_account::get_asset
+end
 ```
 
-To move assets out of an account, create [output notes](../notes/output-notes) with `output_note::add_asset`. For signature verification and nonce management, see [Authentication](./authentication).
+Use `ManagedWallet` with signature authentication. The component already provides the wallet operations used here. If you add restrictions to `send_asset`, leave out `BasicWallet` so its unrestricted `move_asset_to_note` cannot bypass them. A standard P2ID note can call `receive_asset`. A sending script first [creates an output note](../notes/output-notes.md), then passes the returned index below the two asset words to `send_asset`.
 
-:::info API Reference
-Full API docs on docs.rs: [`miden`](https://docs.rs/miden/latest/miden/)
-:::
+Try sending 40 of 100 units on a zero-fee MockChain. Check that the output note contains 40 and `asset_value` returns 60 in its first element. With only 100 units, requesting 101 must fail before the note can be funded. For an additional limit on authorized spending, see [Patterns](../patterns.md).
