@@ -14,9 +14,9 @@ This walkthrough uses the project and Rust **1.98.1** prerequisites from [MASM t
 cargo +1.98.1 test --locked --test debugging -- --nocapture
 ```
 
-Both tests pass. Each deliberately causes a failure and then checks a repair. `--nocapture` makes the compiler diagnostics and stack output visible.
+Both tests pass. Each deliberately causes a failure and then checks a repair. `--nocapture` makes the MASM assembler diagnostics and stack output visible.
 
-## Reproduce a compiler error and a runtime assertion
+## Reproduce an assembly error and a runtime assertion {#reproduce-a-compiler-error-and-a-runtime-assertion}
 
 ```rust title="tests/debugging.rs"
 use std::sync::Arc;
@@ -116,6 +116,6 @@ Remove temporary printer calls after diagnosis: they emit events and add executi
 
 ## Escalate to interactive debugging
 
-Use the [DAP debugging guide](../../tools/clients/rust-client/debugging) when you need breakpoints, stepping, or memory inspection across a full transaction. It covers matching compiler/client versions, package debug information, and recording a replay session. Rebuild the package after editing source; a debugger restart alone does not compile it.
+For breakpoints and stepping, keep the MASM source and the package built from it together. Reassemble the package after each source change and reload it in the debugger. The Rust client can [record a session for offline replay](../../tools/clients/rust-client/debugging#recording-a-session-for-offline-replay).
 
 Before widening a failing fixture, make the repaired case pass and retain the original rejection as a regression test. [Testing with MockChain](./testing-mockchain) shows how to verify that rejected execution leaves committed account and note state unchanged.

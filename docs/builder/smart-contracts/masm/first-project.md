@@ -8,7 +8,7 @@ sidebar_position: 1
 
 Build a small project that multiplies a rectangle's width and height in Miden Assembly (MASM), executes it locally, and checks the result. This gives you a working assembly-and-execution loop before adding account storage or note inputs.
 
-The MASM file runs inside Miden VM. The Rust program is a **host** that supplies inputs and runs the VM on your computer; it is not a Rust guest contract and does not use the Rust-to-MASM compiler. A standalone VM program also has no Miden transaction kernel, account, or note context. The [account component](./account-components) and [note script](./note-scripts) guides add those contexts.
+The MASM file runs inside Miden VM. The Rust program is a **host** that assembles the MASM file, supplies inputs and runs the VM on your computer. A standalone VM program also has no Miden transaction kernel, account, or note context. The [account component](./account-components) and [note script](./note-scripts) guides add those contexts.
 
 ## Prerequisites
 

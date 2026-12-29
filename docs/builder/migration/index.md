@@ -48,6 +48,8 @@ npm install --save-exact \
 | [Transactions](./06-transaction-changes.md) | Track overlapping React requests separately and check calls inside Web client callbacks. |
 | [MASM](./08-masm-changes.md), [VM tools](./09-vm-assembler.md) or [Rust contracts](./10-rust-sdk-compiler.md) | Keep package versions separate from Rust crate versions. Check any VM patch changes in your lockfile. |
 
+Porting a Rust contract to MASM is optional for the v0.19 client upgrade. To try it locally, [port the counter and its increment note to MASM](./rust-to-masm.md).
+
 ## Final checklist
 
 - [ ] Sync past block 1,841,999 on Testnet. Close the client, reopen the same store and sync again.

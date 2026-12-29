@@ -8,29 +8,19 @@ sidebar_position: 0
 
 import DocCardList from "@theme/DocCardList";
 
-This section is the practical guide to authoring Miden smart contracts directly in **Miden Assembly (MASM)** — the path Miden mainnet supports for production deployments today. The Rust SDK is in active development and will become the default authoring path once it ships v1; until then, MASM is what you ship with.
-
-:::info Audience
-You're here because you want to deploy a contract to Miden mainnet. MASM is a small, stack-based assembly language — closer to assembly than Rust or Solidity, but it gives you direct, predictable control over the VM and is what the mainnet kernel verifies. The [Reference → Miden VM → Assembly](/reference/miden-vm/user_docs/assembly/) section is the full language reference; this section is the Builder-side cookbook for using it.
-:::
+Use **Miden Assembly (MASM)** to write the procedures and scripts that run in Miden VM. Start with [your first MASM project](./first-project.md) to run a standalone program, then add an account component and a note script.
 
 For [dynamic dependencies](../../migration/08-masm-changes.md#update-dynamic-dependencies) in `miden-project.toml`, use MASM package versions `0.36` for `miden-core` and `0.17.2` for `miden-protocol` and `miden-standards`. Use `pub proc` for exported entry points and `pub(package) proc` for helpers shared within a package.
 
-## When to use MASM vs. the Rust SDK
+## MASM and the Rust host {#when-to-use-masm-vs-the-rust-sdk}
 
-| Concern | MASM | Rust SDK |
-|---|---|---|
-| **Mainnet production** | Supported today | In active development |
-| **Performance / cycle control** | Direct control over emitted instructions | Compiles via Wasm → MASM; less predictable |
-| **Learning curve** | Small instruction set, explicit stack semantics | Familiar Rust ergonomics |
-| **Miden Standards** | [Standards modules](../standards/) callable directly | Same standards via Rust bindings |
-| **Long-term direction** | Long-lived for system-level / performance-critical code | Will become the default authoring path once mature |
+MASM instructions operate on the VM stack. An account procedure can read and write storage, and a note script can call that procedure when the account consumes the note. The [Rust host](../rust/) assembles the code, constructs the account and note, and runs the transaction.
 
-For mainnet shipping today, the choice is straightforward: write MASM. Most production patterns — account components, note scripts, transaction scripts, P2ID and P2IDE flows, faucet policies — are already covered by [Miden Standards](../standards/), so most contracts compose existing standards rather than rolling everything from scratch.
+For standard wallet operations, payments and faucet policies, start with the modules in [Miden Standards](../standards/).
 
 ## Where the language reference lives
 
-The full Miden Assembly reference — every instruction, the stack semantics, control flow, cryptographic operations, debugging instructions — lives in [Reference → Miden VM → Assembly](/reference/miden-vm/user_docs/assembly/). Treat that as the dictionary. This Builder section is the cookbook: how to structure a project, conventions for accounts, notes, and transactions, deployment, testing, and debugging in the context of building a Miden app.
+Look up instructions, stack effects and control flow in the [Miden Assembly reference](../../../reference/miden-vm/user_docs/assembly/index.md).
 
 ## Guides
 
@@ -43,6 +33,6 @@ For Rust client orchestration and network submission of a MASM account, see [Dep
 ## See also
 
 - [Miden Standards](../standards/) — reusable account components, standard notes, faucet policies, callable from MASM.
-- [Reference → Miden VM → Assembly](/reference/miden-vm/user_docs/assembly/) — full language reference (instructions, stack semantics, control flow).
-- [Smart Contracts → Overview](../overview) — execution model and lifecycle (the concepts apply regardless of authoring language).
+- [Smart Contracts → Overview](../overview) — execution model and lifecycle.
+- [Passing arguments across a call](../../tutorials/helpers/pitfalls.md#exported-procedure-argument-limit-4-words) explains why `call` must return with 16 stack elements and how to return a value.
 - [Tools → Playground](../../tools/playground) — interactive browser-based MASM environment for quick experiments.

@@ -8,7 +8,7 @@ sidebar_position: 2
 
 An account component combines reusable procedures with the storage slots they own. Build a settings component that stores one value, exposes a getter and setter, and changes the value from `7` to `42` in a locally executed transaction.
 
-The procedures are MASM contracts. Rust assembles them and constructs a test account on the host; it does not compile Rust guest contracts. For a deployed example using the Rust client to manage a MASM account, see [Deploying a Counter Contract](../../tutorials/recipes/rust/counter_contract_tutorial.md).
+The Rust host assembles the MASM procedures and constructs a test account. For a deployed example using the Rust client to manage a MASM account, see [Deploying a Counter Contract](../../tutorials/recipes/rust/counter_contract_tutorial.md).
 
 ## Prerequisites
 

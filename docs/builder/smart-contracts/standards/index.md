@@ -1,6 +1,6 @@
 ---
 title: "Miden Standards"
-description: "Use standard Miden account components, notes, faucets, and policies from Rust or Miden Assembly."
+description: "Use standard MASM procedures and scripts and construct accounts and notes in a Rust host."
 ---
 
 # Miden Standards
@@ -17,13 +17,12 @@ This section is a builder guide, not the canonical standards specification. It e
 
 ## How standards fit into smart contracts
 
-Smart Contracts is the domain. Rust and Miden Assembly are authoring paths inside that domain.
+A standard payment uses both the client and the VM. The Rust client constructs a P2ID note for a recipient. When an account consumes the note, the MASM script checks the recipient and calls the account to receive the assets.
 
 | Layer | Role |
 |------|------|
-| Rust | Compose standard account components and construct standard notes through Rust APIs. |
-| Miden Assembly | Import and call standard MASM modules directly when writing low-level account, note, transaction, or library code. |
-| Miden Standards | Shared account components, note scripts, faucet policies, and helper modules used by both authoring paths. |
+| Rust host | Compose account components and construct notes with `miden-standards`. |
+| Miden Assembly | Call standard procedures from account components, note scripts and transaction scripts. |
 
 ## What this section covers
 
