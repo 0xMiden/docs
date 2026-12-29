@@ -8,7 +8,7 @@ sidebar_position: 3
 
 A note script runs when an account consumes a note. It validates the note's conditions and can call procedures on the consuming account. This guide builds a data-only command note: its storage contains `42`, and consumption changes the [Settings account component](./account-components.md) from `7` to `42`.
 
-The contract code is MASM. The Rust runner compiles it and constructs a transaction using `miden-protocol`, `miden-standards`, and `miden-testing` **v0.19.0**. It is ordinary host-side Rust, separate from the [Rust guest-contract SDK](../rust/index.md).
+The [Rust host](../rust/) assembles the MASM note script and constructs a transaction using `miden-protocol`, `miden-standards`, and `miden-testing` **v0.19.0**.
 
 ## 1. Run the example
 

@@ -29,7 +29,7 @@ Building against the public testnet? Grab free test assets from the [faucet](htt
 
 <CardGrid cols={2}>
   <Card title="Smart contracts" href="./smart-contracts/" eyebrow="Reference">
-    Account components, notes, storage and transactions in MASM and Rust.
+    Write account procedures and scripts in MASM and test them from a Rust host.
   </Card>
   <Card title="Tutorials" href="./tutorials" eyebrow="Walkthroughs">
     Real-world examples: the Miden Bank, private multisig, custom note scripts.

@@ -91,7 +91,7 @@ const sidebars: SidebarsConfig = {
         "builder/smart-contracts/cross-component-calls",
         "builder/smart-contracts/types",
         "builder/smart-contracts/patterns",
-        { type: "doc", id: "builder/smart-contracts/rust/index", label: "Rust SDK" },
+        { type: "doc", id: "builder/smart-contracts/rust/index", label: "Rust host examples" },
         {
           type: "category",
           label: "Miden Standards",
@@ -364,6 +364,7 @@ const sidebars: SidebarsConfig = {
         "builder/migration/masm-changes",
         "builder/migration/vm-assembler",
         "builder/migration/rust-sdk-compiler",
+        "builder/migration/rust-to-masm",
       ],
     },
     { type: "doc", id: "builder/glossary" },

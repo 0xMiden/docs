@@ -7,7 +7,7 @@ description: "Use standard account components for wallets, authentication, acces
 
 Standard account components are prebuilt modules you can compose into accounts. They give an account a recognizable interface, such as "can receive assets", "can authenticate with this signature scheme", "can mint fungible tokens", or "uses this access-control model".
 
-Use these components from Rust when you build accounts with the SDK, or import the underlying MASM modules when you are writing lower-level account code. The same standards surface is what note scripts and transaction scripts rely on when they call account procedures.
+Use the Rust host to choose and initialize components when you build an account. Note scripts and transaction scripts call the account's exported MASM procedures.
 
 ## Common standards surfaces
 
@@ -80,7 +80,7 @@ Prefer building on top of `BasicWallet`: compose it with a custom extension comp
 
 ## Rust and MASM entry points
 
-Rust APIs are the usual entry point for account composition. MASM modules are available when you need exact low-level behavior.
+The Rust modules provide constructors for the host. The MASM modules define the procedures that run in the VM.
 
 | Area | Rust module | MASM module family |
 |------|-------------|--------------------|
