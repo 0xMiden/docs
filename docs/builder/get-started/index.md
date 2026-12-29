@@ -40,7 +40,7 @@ Before creating or funding an account, [choose your network](../tools/network.md
   <Card title="Read storage" href="./read-storage" eyebrow="5. Query">
     Query account storage data and interact with deployed smart contracts.
   </Card>
-  <Card title="Your first smart contract" href="./your-first-smart-contract" eyebrow="6. Build">
+  <Card title="Your first smart contract" href="./your-first-smart-contract/" eyebrow="6. Build">
     Build a MASM counter and increment note, then test and deploy them with Rust.
   </Card>
 </CardGrid>
