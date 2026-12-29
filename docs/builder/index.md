@@ -28,7 +28,7 @@ Building against the public testnet? Grab free test assets from the [faucet](htt
 ## Build
 
 <CardGrid cols={2}>
-  <Card title="Smart contracts" href="./smart-contracts" eyebrow="Reference">
+  <Card title="Smart contracts" href="./smart-contracts/" eyebrow="Reference">
     Account components, notes, storage and transactions in MASM and Rust.
   </Card>
   <Card title="Tutorials" href="./tutorials" eyebrow="Walkthroughs">

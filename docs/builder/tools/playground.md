@@ -44,7 +44,7 @@ The Playground is useful for guided tutorials and end-to-end experiments without
   <Card title="MASM migration changes" href="../migration/masm-changes" eyebrow="Migration">
     Check dynamic dependencies and handle library compilation errors in the browser.
   </Card>
-  <Card title="Smart contracts reference" href="../smart-contracts" eyebrow="Reference">
+  <Card title="Smart contracts reference" href="../smart-contracts/" eyebrow="Reference">
     Accounts, notes, transactions, and the Rust SDK surface.
   </Card>
 </CardGrid>

@@ -23,7 +23,7 @@ New to Miden? [Build a counter](../get-started/your-first-smart-contract/index.m
   <Card title="MASM projects" href="./masm/" eyebrow="Hands-on guides">
     Set up, run, test and debug small MASM projects.
   </Card>
-  <Card title="Rust SDK" href="./rust" eyebrow="In development">
+  <Card title="Rust SDK" href="./rust/" eyebrow="In development">
     Compare the Rust SDK with MASM and find examples that use Rust on the host.
   </Card>
   <Card title="Miden Standards" href="./standards/" eyebrow="Reusable libraries">
