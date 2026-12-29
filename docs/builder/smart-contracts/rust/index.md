@@ -38,6 +38,7 @@ Put the rules a transaction must enforce in MASM. For example, an account proced
 
 ## Related pages
 
+- [Port the v0.19 Rust counter to MASM](../../migration/rust-to-masm.md) and check the result on MockChain.
 - [Rust client recipes](../../tutorials/recipes/rust/) cover account creation, deployment and network submission.
 - [Miden Standards](../standards/) provides MASM procedures and Rust constructors for accounts and notes.
 - [Smart Contracts overview](../overview) explains the execution model and lifecycle.

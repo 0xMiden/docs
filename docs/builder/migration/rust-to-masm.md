@@ -7,7 +7,11 @@ description: "Port a Rust counter and its increment note to Miden Assembly, rebu
 
 This guide ports the [v0.19 Rust counter](versioned_docs/version-0.19/builder/get-started/your-first-smart-contract/create.md#understanding-the-counter-account-contract) and its increment note to Miden Assembly (MASM). Keep Rust for the native client, package assembly and integration tests. If you only need to upgrade a v0.18 client, follow the [v0.19 migration guide](./index.md#quick-upgrade).
 
-The goal is to preserve behavior. This exercise builds a new account on MockChain. It leaves deployed accounts and outstanding notes untouched.
+This exercise checks the counter's storage and increment behavior on a new MockChain account. Deployed accounts and outstanding notes stay unchanged.
+
+:::caution Test account only
+The v0.19 MockChain test uses `BasicAuth` for the counter. This MASM test uses `BasicWallet` and `NoAuth`, so anyone can act on the counter and spend its assets. See the [signed counter example](../smart-contracts/accounts/introduction.md#composing-an-account) for a version that requires the owner's signature.
+:::
 
 ## 1. Capture the old behavior
 
@@ -19,16 +23,19 @@ Set up the [pinned MASM project](../get-started/setup/installation.md#rust-proje
 
 ## 2. Replace the guest crates and generated interfaces
 
-Keep one `miden-project.toml` per MASM package. In each `[lib]` section, replace `src/lib.rs` with the MASM file and replace the versioned WIT interface name with the module namespace. Use the [complete manifests](../get-started/your-first-smart-contract/create.md#project-manifests) for this example.
+The pinned project already includes both MASM manifests. If you are porting your own copy of the v0.19 counter, replace each `miden-project.toml` with the corresponding [complete manifest](../get-started/your-first-smart-contract/create.md#project-manifests). Each `[lib]` section now points to a MASM file and names its module.
 
 | Package | `kind` | `path` | `namespace` |
 | --- | --- | --- | --- |
 | `counter-account` | `account-component` | `counter_account.masm` | `counter_account::counter_contract` |
 | `increment-note` | `note` | `increment_note.masm` | `increment_note` |
 
-The account declares dynamic dependencies on `miden-core` (`0.36`) and `miden-protocol` (`0.17.2`). These identify MASM libraries. The protocol **crate** in the host is `0.19.0`. Copy the following entry into the note's `[dependencies]` section if you are porting your own copy.
+The account declares dynamic dependencies on `miden-core` (`0.36`) and `miden-protocol` (`0.17.2`). These identify MASM libraries. The protocol **crate** in the host is `0.19.0`.
+
+The v0.19 note already lists `counter-account`. Its new manifest replaces the entire `[dependencies]` section with this single dependency.
 
 ```toml
+[dependencies]
 counter-account = { path = "../counter-account", version = "=0.1.0", linkage = "dynamic" }
 ```
 
@@ -92,7 +99,7 @@ cargo test --release --locked -p integration --test counter_test -- --nocapture
 
 - A wallet missing `get_count` must fail with `ProcedureNotFound` for that procedure. The note must remain unspent. This checks for a missing procedure. Test authorization separately.
 - Consume that note on the counter and commit a block. Check the spent nullifier and the stored count of one. Repeat with a distinct note and expect two. The reversed key `[1, 0, 0, 0]` must stay empty.
-- Add your own parity cases. The original Rust test uses authenticated accounts. The MASM demo counter uses `NoAuth`, so anyone can act on it. Restore your application's authentication and test that unauthorized actions fail before considering a deployment.
+- Before deploying, replace `NoAuth` with your application's authentication policy and test that unauthorized actions fail.
 
 ## Before switching clients
 
