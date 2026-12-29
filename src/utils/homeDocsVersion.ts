@@ -34,3 +34,12 @@ export function useActivePluginAndVersion(options: UseDataOptions = {}) {
   return useMemo(() => native && homeVersion
     ? {...native, activeVersion: homeVersion} : native, [native, homeVersion]);
 }
+
+// Docusaurus normally searches every docs collection together. Keep the
+// frozen compiler instructions searchable only within the archive.
+export function useDocsContextualSearchTags() {
+  const tags = NativeDocs.useDocsContextualSearchTags();
+  const inArchive = NativeDocs.useActivePlugin()?.pluginId === 'compiler-archive';
+  const archive = NativeDocs.getDocsVersionSearchTag('compiler-archive', 'current');
+  return inArchive ? [archive] : tags.filter(tag => tag !== archive);
+}

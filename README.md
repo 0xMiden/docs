@@ -118,6 +118,7 @@ flowchart TD
 | **Ingested (live)** | `docs/reference/`, `docs/builder/` | External repos @ next | `docs/reference/protocol/`, `docs/builder/tutorials/` |
 | **Ingested (versioned)** | `versioned_docs/` | External repos @ release tags | `versioned_docs/version-0.12/protocol/` |
 | **Snapshots** | `versioned_docs/` | Frozen via `docs:version` | All versioned content |
+| **Compiler archive** | `archive/compiler/` | Last public Compiler pages from Next | `archive/compiler/usage/midenc.md` |
 
 ### What Each Location Contains
 
@@ -144,12 +145,30 @@ When `docusaurus docs:version X.Y` runs, it snapshots **everything in `docs/`** 
 2. The ingestion workflow would overwrite manual edits
 3. Contributors wouldn't know which copy is canonical
 
-Compiler is archived through v0.19. Its release manifest pin records the source
-of that snapshot. Next and new version cuts skip this repository. Omit the
-`compiler` pin from new manifests. For an offline preview, use a fresh worktree
-or move the old `docs/reference/compiler/` directory and any generated
-`docs/builder/tools/clients/rust-client/cli/cli-config.md` linking there
-outside `docs/` first. The preparation script preserves local edits.
+### Compiler archive
+
+The ten public Compiler pages from Next now live at `/archive/compiler/`.
+They come from [the October 2026 compiler snapshot](https://github.com/0xMiden/compiler/tree/f662b93a0c89a8241e9851f52026c0cfde376c3c/docs/external/src).
+The archive includes the upstream MIT license, pins source links to that commit
+and keeps the former Reference overview on its landing page. The upstream
+appendix was a draft and was never published on Next.
+
+The archive has its own docs plugin and search index. The regular `docs:version`
+command snapshots only the main collection. Keep the existing release pins and
+omit `compiler` from new manifests. A rebuild from an upstream repository does
+not update this archive.
+
+Old Next bookmarks redirect to the archive. Release URLs keep their original
+instructions, including when v0.19 moves under `/0.19/`. Run
+`node --test scripts/compiler-archive.test.mjs` to check both sets of URLs.
+With Playwright installed, serve the static build and run
+`PREVIEW_URL=http://127.0.0.1:4187 node scripts/check-compiler-preview.cjs`
+to check bookmarks, the version selector, search and navigation in Chromium.
+
+For an offline preview, use a fresh worktree or move the old
+`docs/reference/compiler/` directory and any generated
+`docs/builder/tools/clients/rust-client/cli/cli-config.md` linking there outside
+`docs/` first. The preparation script preserves local edits.
 
 ### Legacy Note
 

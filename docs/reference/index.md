@@ -142,9 +142,6 @@ Chiplets are co-processors that accelerate common operations:
 - **Memory chiplet** — efficient random-access memory with read/write tracking
 - **Kernel ROM** — secure execution of privileged kernel procedures
 
-<!-- Keep bookmarks to the former toolchain section on the VM language reference. -->
-<span id="compiler" />
-
 ### Miden Assembly (MASM)
 
 MASM is the native instruction set with:
@@ -156,6 +153,13 @@ MASM is the native instruction set with:
 - **Memory operations** — load/store to local and global memory
 
 ---
+
+<!-- Preserve bookmarks to the former Compiler overview and its subheadings. -->
+<div id="compiler" className="compiler-archive-links">
+  The <a href="/archive/compiler/#compiler">Compiler archive</a> describes the
+  Rust toolchain’s <a id="components" href="/archive/compiler/#components">components</a> and
+  the <a id="compilation-pipeline" href="/archive/compiler/#compilation-pipeline">compilation pipeline</a> from Rust to MASM.
+</div>
 
 ## Node
 

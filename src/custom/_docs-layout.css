@@ -1,3 +1,13 @@
+/* Keep the former Reference headings' bookmarks below the sticky navbar. */
+.compiler-archive-links,
+.compiler-archive-links a[id] {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 0.5rem);
+}
+
+.compiler-archive-links a[id] {
+  display: inline-block;
+}
+
 /* Documentation uses a viewport-aligned reading shell. The homepage keeps
    its approved centered brand container in _miden-brand.css. Match the mounted
    docs shell directly so SPA navigation does not wait for deferred HTML classes. */
