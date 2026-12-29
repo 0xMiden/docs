@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 // Only fill upstream-owned inputs. Authored pages and all existing files remain
 // untouched, including uncommitted work and previously ingested content.
 const upstreamDirectories = [
-  "reference/protocol/", "reference/miden-vm/", "reference/node/", "reference/compiler/",
+  "reference/protocol/", "reference/miden-vm/", "reference/node/",
   "builder/tools/clients/rust-client/", "builder/tools/clients/img/", "builder/tools/clients/theme/",
   "builder/tools/cli/", "builder/tools/note-transport/", "builder/tools/bridging/",
   "builder/tutorials/miden-bank/", "builder/tutorials/components/", "builder/tutorials/img/",
@@ -39,6 +39,13 @@ export function prepareLocalDocs(root, snapshot) {
   }
   const source = join(root, "versioned_docs", `version-${snapshot}`);
   if (!existsSync(source)) throw new Error(`Snapshot directory is missing: ${source}`);
+  const cliConfig = "builder/tools/clients/rust-client/cli/cli-config.md";
+  const oldLink = "](../../../../../reference/compiler/index.md";
+  const localCli = join(root, "docs", cliConfig);
+  if (existsSync(join(root, "docs/reference/compiler")) ||
+      (existsSync(localCli) && readFileSync(localCli, "utf8").includes(oldLink))) {
+    throw new Error(`Use a clean worktree or move stale docs/reference/compiler and docs/${cliConfig} outside docs/ before preparing Next.`);
+  }
   const inputs = new Map(walk(source).map((path) => [path, source]));
   // Next's sidebar still needs the full Tutorials tree in an offline preview.
   // The v0.18 snapshot contains only its indexes and local guides.
@@ -53,7 +60,17 @@ export function prepareLocalDocs(root, snapshot) {
     const target = join(root, "docs", path);
     if (existsSync(target)) continue;
     mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(join(directory, path), target, constants.COPYFILE_EXCL);
+    // Frozen CLI docs can link to the Compiler page within their own snapshot.
+    // Keep that link on the original release when previewing the CLI under Next.
+    if (path === cliConfig) {
+      const cli = readFileSync(join(directory, path), "utf8").replaceAll(
+        oldLink,
+        `](versioned_docs/version-${snapshot}/reference/compiler/index.md`,
+      );
+      writeFileSync(target, cli, { flag: "wx" });
+    } else {
+      copyFileSync(join(directory, path), target, constants.COPYFILE_EXCL);
+    }
     files.push({ path: `docs/${path}`, sha256: createHash("sha256").update(readFileSync(target)).digest("hex") });
   }
   return { snapshot, files };

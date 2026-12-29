@@ -9,7 +9,7 @@ import type { SidebarsConfig } from "@docusaurus/plugin-content-docs";
  *
  * - referenceSidebar: Reference material (protocol, VM, proving)
  *   Canonical source: Landing page in docs/reference/index.md
- *   Ingested content: docs/reference/protocol/, miden-vm/, compiler/, node/
+ *   Ingested content: docs/reference/protocol/, miden-vm/, node/
  *
  * ARCHITECTURE NOTE:
  * External docs are ingested at build time via deploy-docs.yml into:

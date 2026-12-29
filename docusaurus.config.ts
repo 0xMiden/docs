@@ -14,6 +14,8 @@ const versions = JSON.parse(
   readFileSync(join(__dirname, "versions.json"), "utf8"),
 ) as string[];
 const stableVersion = versions[0];
+// The last Compiler reference moves from the root to /0.19 at the next cut.
+const compilerArchive = stableVersion === "0.19" ? "" : "/0.19";
 
 const categoryIndexAutogenDirs = new Set([
   "builder/get-started",
@@ -188,6 +190,20 @@ const config: Config = {
             existingPath = existingPath.slice("/0.17".length);
             if (stableVersion !== "0.18") return [`/0.18${existingPath}`];
             redirects.push(existingPath);
+          }
+
+          // Follow the published v0.19 routes only. Keep the existing root
+          // aliases below while v0.19 is stable, then move them with the docs.
+          const compilerRoot = `${compilerArchive}/reference/compiler/`;
+          if (existingPath.startsWith(compilerRoot)) {
+            const suffix = existingPath.slice(compilerRoot.length);
+            redirects.push(`/next/reference/compiler/${suffix}`, `/next/core-concepts/compiler/${suffix}`);
+            if (compilerArchive) {
+              redirects.push(
+                `/reference/compiler/${suffix}`, `/compiler/${suffix}`,
+                `/core-concepts/compiler/${suffix}`, `/design/compiler/${suffix}`,
+              );
+            }
           }
 
           // Builder section: redirect old root-level paths to new /builder/ paths

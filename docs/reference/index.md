@@ -1,5 +1,7 @@
 ---
+title: Miden Reference
 sidebar_label: Introduction
+description: "Explore the Miden protocol, node and virtual machine."
 sidebar_position: 0
 pagination_next: null
 pagination_prev: null
@@ -8,26 +10,23 @@ pagination_prev: null
 <!--
 ARCHITECTURE NOTE:
 This landing page is the ONLY Reference content in docs/.
-Full Reference documentation (Protocol, VM, Compiler, Node) lives in versioned_docs/
+Full Reference documentation (Protocol, VM, Node) lives in versioned_docs/
 and is populated by ingestion from external source repositories.
 DO NOT add protocol documentation files here.
 -->
 
 # Miden Reference
 
-A technical reference for Miden's architecture: the protocol, the zkVM, the compiler toolchain, and the node.
+Explore the Miden protocol, the virtual machine that executes MASM code, and the node.
 
 ## Explore by topic
 
-<CardGrid cols={2}>
+<CardGrid cols={3}>
   <Card title="Protocol" href="#protocol" eyebrow="Data model">
     Accounts, notes, state model, and transaction semantics.
   </Card>
   <Card title="Miden VM" href="#virtual-machine-miden-vm" eyebrow="Execution">
     STARK-based zkVM, chiplets, and Miden Assembly.
-  </Card>
-  <Card title="Compiler" href="#compiler" eyebrow="Toolchain">
-    Rust → WebAssembly → Miden IR → MASM compilation pipeline.
   </Card>
   <Card title="Node" href="#node" eyebrow="Network">
     gRPC API, batch aggregation, and block production.
@@ -143,6 +142,9 @@ Chiplets are co-processors that accelerate common operations:
 - **Memory chiplet** — efficient random-access memory with read/write tracking
 - **Kernel ROM** — secure execution of privileged kernel procedures
 
+<!-- Keep bookmarks to the former toolchain section on the VM language reference. -->
+<span id="compiler" />
+
 ### Miden Assembly (MASM)
 
 MASM is the native instruction set with:
@@ -152,31 +154,6 @@ MASM is the native instruction set with:
 - **Cryptographic operations** — hashing, Merkle proofs, signature verification
 - **Control flow** — conditionals, loops, and procedure calls
 - **Memory operations** — load/store to local and global memory
-
----
-
-## Compiler
-
-The compiler toolchain enables writing Miden programs in high-level languages.
-
-### Components
-
-- **cargo-miden** — Cargo extension for building Miden projects
-- **midenc** — core compiler from WebAssembly to Miden Assembly
-- **[Debugger](https://github.com/0xMiden/miden-debug)** — interactive debugging with breakpoints and state inspection
-
-### Compilation pipeline
-
-```text
-   Rust       →    WebAssembly    →    Miden IR    →    MASM
- (source)         (Wasm binary)      (compiler IR)    (assembly)
-```
-
-The compiler supports:
-
-- **Account components** — reusable smart contract modules
-- **Note scripts** — logic executed when notes are consumed
-- **Transaction scripts** — custom transaction execution logic
 
 ---
 
@@ -208,8 +185,8 @@ import SectionLinks from '@site/src/components/SectionLinks';
 <SectionLinks
   title="Build on Miden"
   links={[
-    { href: '../builder/get-started', label: 'Get started', description: 'Install tools, create a wallet, and run your first transaction' },
-    { href: '../builder/smart-contracts', label: 'Smart contracts', description: 'Reference for building contracts in Rust with the Miden SDK' },
+    { href: '../builder/get-started/', label: 'Get started', description: 'Install tools, create a wallet, and run your first transaction' },
+    { href: '../builder/smart-contracts/', label: 'Smart contracts', description: 'Write account procedures and scripts in Miden Assembly' },
     { href: '../builder/', label: 'Builder documentation', description: 'Tutorials, tools, and guides for developers' },
   ]}
 />

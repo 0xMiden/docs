@@ -20,7 +20,7 @@ function parse({ inputs = {}, present = [] } = {}) {
   }));
   env.GITHUB_OUTPUT = "__outputs__";
   const files = {
-    ".release/release-manifest.yml": "version: '0.16'\nrefs:\n  tutorials: pinned-tutorial-commit\n",
+    ".release/release-manifest.yml": "version: '0.16'\nrefs:\n  compiler: historical-pin\n  tutorials: pinned-tutorial-commit\n",
     "versions.json": JSON.stringify(present.includes("version-list") ? ["0.16", "0.15"] : ["0.15"]),
   };
   const paths = new Set(Object.keys(files));
@@ -53,15 +53,24 @@ test("manifest outputs use GITHUB_OUTPUT instead of the deprecated command", () 
 test("manual version and source overrides reach the parser instead of silently using the manifest", () => {
   const outputs = parse({ inputs: {
     version_label: "0.99", miden_node_ref: "node-pin", miden_vm_ref: "vm-pin",
-    miden_base_ref: "protocol-pin", miden_client_ref: "client-pin", compiler_ref: "compiler-pin",
+    miden_base_ref: "protocol-pin", miden_client_ref: "client-pin",
     miden_tutorials_ref: "tutorial-pin", guardian_ref: "guardian-pin",
     bridge_portal_ref: "bridge-pin",
   } });
   assert.equal(outputs.version_label, "0.99");
   for (const [key, expected] of Object.entries({ miden_node_ref: "node-pin", miden_vm_ref: "vm-pin",
-    miden_base_ref: "protocol-pin", miden_client_ref: "client-pin", compiler_ref: "compiler-pin",
+    miden_base_ref: "protocol-pin", miden_client_ref: "client-pin",
     miden_tutorials_ref: "tutorial-pin", guardian_ref: "guardian-pin",
     bridge_portal_ref: "bridge-pin" })) assert.equal(outputs[key], expected);
+});
+
+test("neither workflow ingests Compiler, even with a historical manifest pin", () => {
+  assert.ok(!("compiler_ref" in parse()));
+  const deploy = YAML.parse(readFileSync(new URL("../.github/workflows/deploy-docs.yml", import.meta.url), "utf8"));
+  for (const config of [workflow, deploy]) {
+    assert.ok(!("compiler_ref" in config.on.workflow_dispatch.inputs));
+    assert.doesNotMatch(JSON.stringify(config.jobs), /vendor\/compiler|0xMiden\/compiler|compiler_ref|REPO_COMPILER/i);
+  }
 });
 
 test("absent snapshot is eligible for generation and uses manifest defaults", () => {
