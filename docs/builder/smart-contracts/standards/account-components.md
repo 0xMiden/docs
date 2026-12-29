@@ -63,7 +63,7 @@ fn build_wallet_account() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-For authentication details, see [Authentication](../accounts/authentication). For how component methods are authored in Rust, see [Components](../accounts/components).
+For authentication details, see [Authentication](../accounts/authentication). To define account procedures in MASM, see [Components](../accounts/components).
 
 ## Check note compatibility
 

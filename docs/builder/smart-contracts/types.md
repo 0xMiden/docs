@@ -1,7 +1,7 @@
 ---
 title: "Types"
 sidebar_position: 5.6
-description: "Felt field arithmetic, Word layout, Asset encoding, and type conversions in the Miden Rust SDK."
+description: "Field arithmetic, word layout, and asset encoding in MASM, with conversions in native Rust."
 ---
 
 # Types

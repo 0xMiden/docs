@@ -173,8 +173,8 @@ let note: Note = swap.into();
 
 The builder returns a typed `SwapNote`. Call `payback_note_details()` before converting it into the `Note` to submit.
 
-Attachments are optional. Use `.attachment(value)` or `.attachments(values)` only when needed; see [note attachments](./output-notes#note-attachments) for the underlying SDK API.
+Attachments are optional. Use `.attachment(value)` or `.attachments(values)` only when needed. See [note attachments](./output-notes#note-attachments) to add and read them in MASM.
 
 ## More note types
 
-For PSWAP, MINT, BURN, and other standard notes, see [Standard Notes](../standards/standard-notes). For writing custom note scripts, see [Note Scripts](./note-scripts). For the transaction context and `#[tx_script]`, see [Transaction Context](../transactions/transaction-context).
+For PSWAP, MINT, BURN, and other standard notes, see [Standard Notes](../standards/standard-notes). For writing custom note scripts, see [Note Scripts](./note-scripts). To inspect the transaction context in MASM, see [the `tx` module](../transactions/transaction-context).
