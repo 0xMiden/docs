@@ -41,13 +41,17 @@ test("preserves current edits and does not resurrect absent authored pages", (t)
   assert.equal(existsSync(join(root, "docs/builder/get-started/new-guide.md")), false);
 });
 
-test("keeps Compiler in the archive and resolves the offline CLI link there", (t) => {
+test("offline CLI and VM links stay on their original Compiler snapshot", (t) => {
   const { root, write } = fixture(t);
   const page = "builder/tools/clients/rust-client/cli/cli-config.md";
+  const vm = "reference/miden-vm/tools/debugger.md";
   write("versioned_docs/version-0.17/reference/compiler/index.md", "old compiler");
   write(`versioned_docs/version-0.17/${page}`, "[Compiler](../../../../../reference/compiler/index.md#usage)");
+  write(`versioned_docs/version-0.17/${vm}`, "[Debugging](../../compiler/guides/debugger.md)");
   const { files } = prepareLocalDocs(root, "0.17");
   assert.ok(!existsSync(join(root, "docs/reference/compiler")));
+  const debuggerLink = readFileSync(join(root, "docs", vm), "utf8");
+  assert.equal(debuggerLink, "[Debugging](versioned_docs/version-0.17/reference/compiler/guides/debugger.md)");
   const cli = readFileSync(join(root, "docs", page), "utf8");
   assert.equal(cli, "[Compiler](versioned_docs/version-0.17/reference/compiler/index.md#usage)");
   assert.equal(files.find((f) => f.path === `docs/${page}`).sha256, createHash("sha256").update(cli).digest("hex"));

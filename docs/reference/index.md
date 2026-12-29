@@ -2,6 +2,7 @@
 title: Miden Reference
 sidebar_label: Introduction
 description: "Explore the Miden protocol, node and virtual machine."
+image: /img/og/miden-docs.png
 sidebar_position: 0
 pagination_next: null
 pagination_prev: null
@@ -156,9 +157,13 @@ MASM is the native instruction set with:
 
 <!-- Preserve bookmarks to the former Compiler overview and its subheadings. -->
 <div id="compiler" className="compiler-archive-links">
-  The <a href="/archive/compiler/#compiler">Compiler archive</a> describes the
-  Rust toolchain’s <a id="components" href="/archive/compiler/#components">components</a> and
-  the <a id="compilation-pipeline" href="/archive/compiler/#compilation-pipeline">compilation pipeline</a> from Rust to MASM.
+
+For new contracts, use [Miden Assembly](../builder/smart-contracts/masm/index.md).
+The [v0.18 Compiler reference](versioned_docs/version-0.18/reference/compiler/index.md) preserves the Rust toolchain guides.
+Its <a href="/0.18/reference/#compiler">overview</a> explains the
+<a id="components" href="/0.18/reference/#components">components</a> and
+<a id="compilation-pipeline" href="/0.18/reference/#compilation-pipeline">compilation pipeline</a>.
+
 </div>
 
 ## Node

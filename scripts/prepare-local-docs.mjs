@@ -23,6 +23,12 @@ const authoredFiles = new Set([
   "builder/miden-guardian/index.md", "builder/miden-guardian/_category_.json",
 ]);
 
+// These pages linked to Compiler in their own snapshot before being copied to Next.
+const compilerLinks = new Map([
+  ["builder/tools/clients/rust-client/cli/cli-config.md", "](../../../../../reference/compiler/"],
+  ["reference/miden-vm/tools/debugger.md", "](../../compiler/"],
+]);
+
 function walk(dir, prefix = "") {
   return readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .flatMap((entry) => {
@@ -39,12 +45,14 @@ export function prepareLocalDocs(root, snapshot) {
   }
   const source = join(root, "versioned_docs", `version-${snapshot}`);
   if (!existsSync(source)) throw new Error(`Snapshot directory is missing: ${source}`);
-  const cliConfig = "builder/tools/clients/rust-client/cli/cli-config.md";
-  const oldLink = "](../../../../../reference/compiler/index.md";
-  const localCli = join(root, "docs", cliConfig);
-  if (existsSync(join(root, "docs/reference/compiler")) ||
-      (existsSync(localCli) && readFileSync(localCli, "utf8").includes(oldLink))) {
-    throw new Error(`Use a clean worktree or move stale docs/reference/compiler and docs/${cliConfig} outside docs/ before preparing Next.`);
+  if (existsSync(join(root, "docs/reference/compiler"))) {
+    throw new Error("Move stale docs/reference/compiler outside docs/ before preparing Next.");
+  }
+  for (const [path, link] of compilerLinks) {
+    const local = join(root, "docs", path);
+    if (existsSync(local) && readFileSync(local, "utf8").includes(link)) {
+      throw new Error(`Move stale docs/${path} outside docs/ before preparing Next.`);
+    }
   }
   const inputs = new Map(walk(source).map((path) => [path, source]));
   // Next's sidebar still needs the full Tutorials tree in an offline preview.
@@ -60,14 +68,10 @@ export function prepareLocalDocs(root, snapshot) {
     const target = join(root, "docs", path);
     if (existsSync(target)) continue;
     mkdirSync(dirname(target), { recursive: true });
-    // Frozen CLI docs can link to the Compiler page within their own snapshot.
-    // Keep that link on the original release when previewing the CLI under Next.
-    if (path === cliConfig) {
-      const cli = readFileSync(join(directory, path), "utf8").replaceAll(
-        oldLink,
-        `](versioned_docs/version-${snapshot}/reference/compiler/index.md`,
-      );
-      writeFileSync(target, cli, { flag: "wx" });
+    const link = compilerLinks.get(path);
+    if (link) {
+      const text = readFileSync(join(directory, path), "utf8");
+      writeFileSync(target, text.replaceAll(link, `](versioned_docs/version-${snapshot}/reference/compiler/`), { flag: "wx" });
     } else {
       copyFileSync(join(directory, path), target, constants.COPYFILE_EXCL);
     }

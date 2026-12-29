@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 import test from "node:test";
+import { loadFreshModule } from "@docusaurus/utils";
 import YAML from "yaml";
 
 const require = createRequire(import.meta.url);
@@ -70,6 +71,26 @@ test("neither workflow ingests Compiler, even with a historical manifest pin", (
   for (const config of [workflow, deploy]) {
     assert.ok(!("compiler_ref" in config.on.workflow_dispatch.inputs));
     assert.doesNotMatch(JSON.stringify(config.jobs), /vendor\/compiler|0xMiden\/compiler|compiler_ref|REPO_COMPILER/i);
+  }
+});
+
+test("Compiler bookmarks follow the matching release after a version cut", async () => {
+  const config = await loadFreshModule(require.resolve("../docusaurus.config.ts"));
+  const [, { createRedirects }] = config.plugins.find(p => p[0] === "@docusaurus/plugin-client-redirects");
+  for (const [page, content] of [
+    ["", /^# Getting Started$/m],
+    ["usage/cargo-miden", /^## Naming$/m],
+    ["usage/midenc", /^### Rust panic strategy$/m],
+    ["guides/debugger", /cargo install miden-debug --version 0\.19\.0 --locked/],
+  ]) {
+    const path = "/reference/compiler/" + page;
+    const file = new URL(`../versioned_docs/version-0.18/reference/compiler/${page || "index"}.md`, import.meta.url);
+    assert.match(readFileSync(file, "utf8"), content);
+    const next = createRedirects("/0.18" + path);
+    assert.ok(next.includes("/next" + path));
+    assert.ok(next.includes("/next/core-concepts/compiler/" + page));
+    const stable = createRedirects("/0.19" + path);
+    for (const alias of [path, ...createRedirects(path)]) assert.ok(stable.includes(alias), alias);
   }
 });
 

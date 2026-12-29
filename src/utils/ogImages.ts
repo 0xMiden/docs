@@ -204,11 +204,6 @@ const OG_IMAGE_RULES: OgImageRule[] = [
     description: "The STARK-based virtual machine that executes Miden programs.",
   },
   {
-    pathPrefix: "/archive/compiler",
-    image: "compiler.png",
-    description: "Archived Rust compiler documentation from the October 2026 snapshot.",
-  },
-  {
     pathPrefix: "/reference/compiler/usage",
     image: "compiler-usage.png",
     description: "Compile, inspect, and integrate Rust components with midenc.",
