@@ -144,18 +144,6 @@ When `docusaurus docs:version X.Y` runs, it snapshots **everything in `docs/`** 
 2. The ingestion workflow would overwrite manual edits
 3. Contributors wouldn't know which copy is canonical
 
-### Compiler bookmarks
-
-The [v0.18 snapshot](versioned_docs/version-0.18/reference/compiler/index.md)
-matches the [last Compiler docs on Next](https://github.com/0xMiden/compiler/tree/f662b93a0c89a8241e9851f52026c0cfde376c3c/docs/external/src).
-Old Next bookmarks point there. The v0.19 URLs keep their own debugger
-instructions, including when v0.19 moves under `/0.19/`. Keep the historical
-release pins and omit `compiler` from new manifests.
-
-If `prepare:docs` detects an old Compiler directory or a page linking to it,
-move the named path outside `docs/` and rerun the command. The script keeps
-your local edits intact.
-
 ### Legacy Note
 
 Older versioned snapshots (0.11, 0.12) contain `quick-start/` at the root level. New versions will snapshot `builder/get-started/` inside the builder directory.
