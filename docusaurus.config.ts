@@ -81,7 +81,7 @@ const config: Config = {
           },
           remarkPlugins: [remarkMath],
           rehypePlugins: [rehypeKatex],
-        }, // Disable preset docs plugin => using own plugin
+        },
         blog: false, // Disable blog
         theme: {
           customCss: "./src/custom/styles.css",
@@ -188,6 +188,23 @@ const config: Config = {
             existingPath = existingPath.slice("/0.17".length);
             if (stableVersion !== "0.18") return [`/0.18${existingPath}`];
             redirects.push(existingPath);
+          }
+
+          // v0.18 matches the last Compiler docs on Next, including #naming
+          // and #rust-panic-strategy. v0.19 uses an older compiler.
+          if (existingPath.startsWith("/0.18/reference/compiler/")) {
+            redirects.push(
+              existingPath.replace("/0.18/", "/next/"),
+              existingPath.replace("/0.18/reference/", "/next/core-concepts/"),
+            );
+          }
+
+          // When v0.19 moves off the root, its existing public aliases follow it.
+          if (existingPath.startsWith("/0.19/reference/compiler/")) {
+            const path = existingPath.slice("/0.19".length);
+            redirects.push(path, ...["", "/core-concepts", "/design"].map(
+              prefix => path.replace("/reference", prefix),
+            ));
           }
 
           // Builder section: redirect old root-level paths to new /builder/ paths

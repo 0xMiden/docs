@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 // Only fill upstream-owned inputs. Authored pages and all existing files remain
 // untouched, including uncommitted work and previously ingested content.
 const upstreamDirectories = [
-  "reference/protocol/", "reference/miden-vm/", "reference/node/", "reference/compiler/",
+  "reference/protocol/", "reference/miden-vm/", "reference/node/",
   "builder/tools/clients/rust-client/", "builder/tools/clients/img/", "builder/tools/clients/theme/",
   "builder/tools/cli/", "builder/tools/note-transport/", "builder/tools/bridging/",
   "builder/tutorials/miden-bank/", "builder/tutorials/components/", "builder/tutorials/img/",
@@ -21,6 +21,12 @@ const authoredFiles = new Set([
   "builder/tutorials/miden-bank/index.md",
   "builder/tutorials/recipes/rust/_category_.json", "builder/tutorials/recipes/web/_category_.json",
   "builder/miden-guardian/index.md", "builder/miden-guardian/_category_.json",
+]);
+
+// These pages linked to Compiler in their own snapshot before being copied to Next.
+const compilerLinks = new Map([
+  ["builder/tools/clients/rust-client/cli/cli-config.md", "](../../../../../reference/compiler/"],
+  ["reference/miden-vm/tools/debugger.md", "](../../compiler/"],
 ]);
 
 function walk(dir, prefix = "") {
@@ -39,6 +45,15 @@ export function prepareLocalDocs(root, snapshot) {
   }
   const source = join(root, "versioned_docs", `version-${snapshot}`);
   if (!existsSync(source)) throw new Error(`Snapshot directory is missing: ${source}`);
+  if (existsSync(join(root, "docs/reference/compiler"))) {
+    throw new Error("Move stale docs/reference/compiler outside docs/ before preparing Next.");
+  }
+  for (const [path, link] of compilerLinks) {
+    const local = join(root, "docs", path);
+    if (existsSync(local) && readFileSync(local, "utf8").includes(link)) {
+      throw new Error(`Move stale docs/${path} outside docs/ before preparing Next.`);
+    }
+  }
   const inputs = new Map(walk(source).map((path) => [path, source]));
   // Next's sidebar still needs the full Tutorials tree in an offline preview.
   // The v0.18 snapshot contains only its indexes and local guides.
@@ -53,7 +68,13 @@ export function prepareLocalDocs(root, snapshot) {
     const target = join(root, "docs", path);
     if (existsSync(target)) continue;
     mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(join(directory, path), target, constants.COPYFILE_EXCL);
+    const link = compilerLinks.get(path);
+    if (link) {
+      const text = readFileSync(join(directory, path), "utf8");
+      writeFileSync(target, text.replaceAll(link, `](versioned_docs/version-${snapshot}/reference/compiler/`), { flag: "wx" });
+    } else {
+      copyFileSync(join(directory, path), target, constants.COPYFILE_EXCL);
+    }
     files.push({ path: `docs/${path}`, sha256: createHash("sha256").update(readFileSync(target)).digest("hex") });
   }
   return { snapshot, files };

@@ -24,9 +24,6 @@ on:
       miden_vm_ref:
         description: "Ref for 0xMiden/miden-vm"
         required: false
-      compiler_ref:
-        description: "Ref for 0xMiden/compiler"
-        required: false
       guardian_ref:
         description: "Ref for OpenZeppelin/guardian"
         required: false
@@ -96,10 +93,6 @@ jobs:
           [ -z "$vm_ref" ] && vm_ref="$def"
           echo "MIDEN_VM_REF=$vm_ref" >> $GITHUB_OUTPUT
 
-          compiler_ref='${{ inputs.compiler_ref }}'
-          [ -z "$compiler_ref" ] && compiler_ref="$def"
-          echo "COMPILER_REF=$compiler_ref" >> $GITHUB_OUTPUT
-
           guardian_ref='${{ inputs.guardian_ref }}'
           [ -z "$guardian_ref" ] && guardian_ref="${DEFAULT_GUARDIAN_REF}"
           echo "GUARDIAN_REF=$guardian_ref" >> $GITHUB_OUTPUT
@@ -111,7 +104,6 @@ jobs:
           echo "  node:             $node_ref"
           echo "  bridge-portal:    $bridge_portal_ref"
           echo "  miden-vm:         $vm_ref"
-          echo "  compiler:         $compiler_ref"
           echo "  guardian:         $guardian_ref"
 
       # Check out each source repo into vendor/*
@@ -157,13 +149,6 @@ jobs:
           ref: ${{ steps.refs.outputs.MIDEN_VM_REF }}
           path: vendor/miden-vm
 
-      - name: Checkout 0xMiden/compiler
-        uses: actions/checkout@v4
-        with:
-          repository: 0xMiden/compiler
-          ref: ${{ steps.refs.outputs.COMPILER_REF }}
-          path: vendor/compiler
-
       - name: Checkout OpenZeppelin/guardian
         uses: actions/checkout@v4
         with:
@@ -173,7 +158,7 @@ jobs:
 
       # ============================================================
       # v0.4 IA: Aggregate into nested structure
-      #   - Reference docs (protocol, miden-vm, compiler, node) → docs/reference/
+      #   - Reference docs (protocol, miden-vm, node) → docs/reference/
       #   - Builder docs (tutorials, miden-client) → docs/builder/
       # ============================================================
       - name: Aggregate docs into single docs tree
@@ -181,6 +166,7 @@ jobs:
           echo "Aggregating vendor docs into v0.4 IA structure..."
 
           # Clean directories that will be re-synced (v0.4 nested paths)
+          # Also clear stale Compiler files from pre-retirement checkouts.
           rm -rf docs/reference/protocol docs/reference/miden-vm docs/reference/node docs/reference/compiler
           # tools/clients: only clean ingested subdirs; preserve locally-authored web-client/, react-sdk/, index.md
           rm -rf docs/builder/tools/clients/rust-client
@@ -223,12 +209,6 @@ jobs:
             echo "Synced node → docs/reference/node"
           fi
 
-          if [ -d "vendor/compiler/docs/external/src" ]; then
-            mkdir -p docs/reference/compiler
-            cp -r vendor/compiler/docs/external/src/* docs/reference/compiler/
-            echo "Synced compiler → docs/reference/compiler"
-          fi
-
           # Rebase root-absolute internal links in ingested reference sections.
           # Each section is ingested from a repo whose docs are their own standalone
           # Docusaurus site (baseUrl "/"), so internal links are authored
@@ -237,7 +217,7 @@ jobs:
           # prefix and version segment and 404. The script converts them to
           # version-safe relative .md links (resolved + validated by Docusaurus).
           # A no-op for sections that already use relative links (protocol, miden-vm).
-          for section in protocol miden-vm node compiler; do
+          for section in protocol miden-vm node; do
             [ -d "docs/reference/$section" ] || continue
             node scripts/rebase-ingested-links.mjs "docs/reference/$section"
           done

@@ -3,7 +3,7 @@
 # This workflow ingests external repos and creates versioned snapshots.
 #
 # v0.4 Information Architecture:
-#   - Reference docs (protocol, miden-vm, compiler, node) → docs/reference/
+#   - Reference docs (protocol, miden-vm, node) → docs/reference/
 #   - Builder docs (tutorials, miden-client) → docs/builder/tutorials/, docs/builder/tools/client/
 #
 # Workflow responsibilities:
@@ -31,7 +31,6 @@ on:
       miden_vm_ref: { required: false }
       miden_base_ref: { required: false }
       miden_client_ref: { required: false }
-      compiler_ref: { required: false }
       miden_tutorials_ref: { required: false }
       guardian_ref: { required: false }
       bridge_portal_ref: { required: false }
@@ -53,7 +52,6 @@ jobs:
       REPO_VM: 0xMiden/miden-vm
       REPO_BASE: 0xMiden/protocol
       REPO_CLIENT: 0xMiden/miden-client
-      REPO_COMPILER: 0xMiden/compiler
       REPO_TUTORIALS: 0xMiden/tutorials
       REPO_GUARDIAN: OpenZeppelin/guardian
       REPO_BRIDGE_PORTAL: 0xMiden/bridge-portal
@@ -80,7 +78,6 @@ jobs:
           INPUT_MIDEN_VM_REF: ${{ inputs.miden_vm_ref }}
           INPUT_MIDEN_BASE_REF: ${{ inputs.miden_base_ref }}
           INPUT_MIDEN_CLIENT_REF: ${{ inputs.miden_client_ref }}
-          INPUT_COMPILER_REF: ${{ inputs.compiler_ref }}
           INPUT_MIDEN_TUTORIALS_REF: ${{ inputs.miden_tutorials_ref }}
           INPUT_GUARDIAN_REF: ${{ inputs.guardian_ref }}
           INPUT_BRIDGE_PORTAL_REF: ${{ inputs.bridge_portal_ref }}
@@ -110,7 +107,6 @@ jobs:
             miden_vm_ref:        getRef(process.env.INPUT_MIDEN_VM_REF,        refs['miden-vm']),
             miden_base_ref:      getRef(process.env.INPUT_MIDEN_BASE_REF,      refs['protocol']),
             miden_client_ref:    getRef(process.env.INPUT_MIDEN_CLIENT_REF,    refs['miden-client']),
-            compiler_ref:  getRef(process.env.INPUT_COMPILER_REF,  refs['compiler']),
             miden_tutorials_ref: getRef(process.env.INPUT_MIDEN_TUTORIALS_REF, refs['tutorials']),
             guardian_ref:        getRef(process.env.INPUT_GUARDIAN_REF,        refs['guardian']),
             bridge_portal_ref:   getRef(process.env.INPUT_BRIDGE_PORTAL_REF,   refs['bridge-portal']),
@@ -165,7 +161,6 @@ jobs:
           validate "${REPO_VM}"        "${{ steps.manifest.outputs.miden_vm_ref }}"
           validate "${REPO_BASE}"      "${{ steps.manifest.outputs.miden_base_ref }}"
           validate "${REPO_CLIENT}"    "${{ steps.manifest.outputs.miden_client_ref }}"
-          validate "${REPO_COMPILER}"  "${{ steps.manifest.outputs.compiler_ref }}"
           validate "${REPO_TUTORIALS}" "${{ steps.manifest.outputs.miden_tutorials_ref }}"
           validate "${REPO_GUARDIAN}"       "${{ steps.manifest.outputs.guardian_ref }}"
           validate "${REPO_BRIDGE_PORTAL}"  "${{ steps.manifest.outputs.bridge_portal_ref }}"
@@ -187,7 +182,6 @@ jobs:
           checkout_ref "${REPO_VM}"        "${{ steps.manifest.outputs.miden_vm_ref }}"        vendor/miden-vm
           checkout_ref "${REPO_BASE}"      "${{ steps.manifest.outputs.miden_base_ref }}"      vendor/protocol
           checkout_ref "${REPO_CLIENT}"    "${{ steps.manifest.outputs.miden_client_ref }}"    vendor/miden-client
-          checkout_ref "${REPO_COMPILER}"  "${{ steps.manifest.outputs.compiler_ref }}"  vendor/compiler
           checkout_ref "${REPO_TUTORIALS}" "${{ steps.manifest.outputs.miden_tutorials_ref }}" vendor/tutorials
           checkout_ref "${REPO_GUARDIAN}"       "${{ steps.manifest.outputs.guardian_ref }}"       vendor/guardian
           checkout_ref "${REPO_BRIDGE_PORTAL}"  "${{ steps.manifest.outputs.bridge_portal_ref }}"  vendor/bridge-portal
@@ -202,6 +196,7 @@ jobs:
           echo "Aggregating vendor docs into v0.4 IA structure..."
 
           # Clean directories that will be re-synced (v0.4 nested paths)
+          # Also clear stale Compiler files from pre-retirement checkouts.
           rm -rf docs/reference/protocol docs/reference/miden-vm docs/reference/node docs/reference/compiler
           # tools/clients: only clean ingested subdirs; preserve locally-authored web-client/, react-sdk/, index.md
           rm -rf docs/builder/tools/clients/rust-client
@@ -244,17 +239,11 @@ jobs:
             echo "Synced node → docs/reference/node"
           fi
 
-          if [ -d "vendor/compiler/docs/external/src" ]; then
-            mkdir -p docs/reference/compiler
-            cp -r vendor/compiler/docs/external/src/* docs/reference/compiler/
-            echo "Synced compiler → docs/reference/compiler"
-          fi
-
           # Rebase root-absolute internal links before snapshotting the release.
           # Ingested reference sections are authored as standalone sites, so links
           # such as "/full-node/installation" need to become relative links before
           # docs:version freezes them under a versioned route.
-          for section in protocol miden-vm node compiler; do
+          for section in protocol miden-vm node; do
             [ -d "docs/reference/$section" ] || continue
             node scripts/rebase-ingested-links.mjs "docs/reference/$section"
           done
@@ -390,7 +379,6 @@ jobs:
           rm -rf docs/reference/protocol
           rm -rf docs/reference/miden-vm
           rm -rf docs/reference/node
-          rm -rf docs/reference/compiler
           # tools/clients: only clean ingested subdirs; preserve locally-authored web-client/, react-sdk/, index.md
           rm -rf docs/builder/tools/clients/rust-client
           rm -rf docs/builder/tools/clients/img

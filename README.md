@@ -81,7 +81,6 @@ flowchart TD
         MidenBase["0xMiden/protocol"]
         MidenVM["0xMiden/miden-vm"]
         MidenNode["0xMiden/node"]
-        Compiler["0xMiden/compiler"]
         MidenClient["0xMiden/miden-client"]
         MidenTutorials["0xMiden/tutorials"]
     end
@@ -93,14 +92,12 @@ flowchart TD
     MidenBase -->|"ingested @v0.12.3"| CutVersions
     MidenVM -->|"ingested @v0.19.1"| CutVersions
     MidenNode -->|"ingested @v0.12.3"| CutVersions
-    Compiler -->|"ingested @0.5.1"| CutVersions
     MidenClient -->|"ingested @v0.12.3"| CutVersions
     MidenTutorials -->|"ingested @main"| CutVersions
 
     MidenBase -->|"ingested @next"| DeployDocs
     MidenVM -->|"ingested @next"| DeployDocs
     MidenNode -->|"ingested @next"| DeployDocs
-    Compiler -->|"ingested @next"| DeployDocs
     MidenClient -->|"ingested @next"| DeployDocs
     MidenTutorials -->|"ingested @main"| DeployDocs
 
@@ -132,7 +129,7 @@ flowchart TD
 
 **`versioned_docs/` (frozen releases)**
 - Snapshots of `docs/` at release time
-- Ingested external content (Protocol, VM, Compiler, Node, Client, Tutorials)
+- Ingested external content (Protocol, VM, Node, Client, Tutorials and, through v0.19, Compiler)
 - Each version is immutable after creation
 
 ### Why Content Appears in Both Places
@@ -158,7 +155,7 @@ Older versioned snapshots (0.11, 0.12) contain `quick-start/` at the root level.
 ### When to Cut a New Version
 
 Cut a new documentation version when:
-- A new protocol release ships (protocol, miden-vm, node, compiler)
+- A new protocol release ships (protocol, miden-vm, node)
 - Client or tutorial content has significant updates
 - Authored content (Get Started, FAQ, Glossary) needs to be frozen for a release
 
@@ -175,7 +172,6 @@ refs:
   protocol: refs/tags/v0.14.4       # Pin to release tag
   miden-vm: refs/tags/v0.22.1
   node: refs/tags/v0.14.9
-  compiler: refs/tags/v0.8.1
   miden-client: refs/tags/v0.14.4
   tutorials: refs/heads/main        # Or specific commit/tag
 ```
@@ -211,7 +207,7 @@ Deployment is **automatic** on push to `main`.
 The `.github/workflows/deploy-docs.yml` workflow:
 1. Checks out this repository and all external source repos
 2. Ingests external docs into v0.4 IA structure:
-   - Reference docs → `docs/reference/protocol/`, `miden-vm/`, `compiler/`, `node/`
+   - Reference docs → `docs/reference/protocol/`, `miden-vm/`, `node/`
    - Builder docs → `docs/builder/tutorials/`, `docs/builder/tools/client/`
 3. Runs `npm run build` to generate the static site
 4. Deploys to GitHub Pages at `docs.miden.xyz`
@@ -232,7 +228,7 @@ The build uses:
 
 - Edit Get Started content in `docs/builder/get-started/`
 - Edit FAQ and Glossary in `docs/builder/`
-- Edit Protocol/VM/Compiler/Node docs **in their source repositories**
+- Edit Protocol/VM/Node docs **in their source repositories**
 - Cut a new version to publish external documentation changes
 - Use `cut-versions.yml` to create release snapshots
 
