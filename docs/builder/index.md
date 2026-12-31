@@ -32,10 +32,10 @@ Building against the public testnet? Grab free test assets from the [faucet](htt
     Write account procedures and scripts in MASM and test them from a Rust host.
   </Card>
   <Card title="Tutorials" href="./tutorials/" eyebrow="Walkthroughs">
-    Real-world examples: the Miden Bank, private multisig, custom note scripts.
+    Build Miden Bank in MASM. Explore Rust and TypeScript recipes.
   </Card>
-  <Card title="Development helpers" href="./tutorials/#development-helpers" eyebrow="How-to">
-    Testing, debugging, and common pitfalls when writing Miden programs.
+  <Card title="Testing and debugging" href="./tutorials/#development-helpers" eyebrow="How-to">
+    Test contracts on MockChain, trace the MASM stack, and avoid common pitfalls.
   </Card>
   <Card title="Tools" href="./tools/" eyebrow="Clients & CLI">
     Rust, Web, and React SDKs · playground · block explorer · CLI.
