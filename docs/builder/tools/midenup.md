@@ -39,7 +39,7 @@ Run `miden --version`. If you see "command not found," add `$CARGO_HOME/bin` (de
     The MASM interpreter, prover, and verifier. Used by every Miden program.
   </Card>
   <Card title="Miden Verify" eyebrow="Source verification">
-    `miden-verify` checks the MASM source of a public account or note.
+    `miden-verify` uploads `miden-project.toml` and `*.masm` files from the project directory (default `.`) and its subdirectories to verify a public account component or note.
   </Card>
   <Card title="Miden client" eyebrow="SDK + CLI">
     `miden-client` — accounts, transactions, notes, proving.
