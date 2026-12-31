@@ -119,6 +119,10 @@ const config: Config = {
             from: `/${stableVersion}/reference/protocol/asset`,
             to: "https://docs.miden.xyz/reference/protocol/asset/",
           },
+          {
+            from: "/miden-node/operator/installation",
+            to: "https://docs.miden.xyz/0.14/reference/node/operator/installation/#install-using-cargo",
+          },
           ...["", "/next"].map((prefix) => ({
             from: ["design", "operators", "users"].map(
               (page) => `${prefix}/builder/tools/note-transport/${page}`,
