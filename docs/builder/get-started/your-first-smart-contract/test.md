@@ -199,4 +199,6 @@ Read the account from the chain after each block. The first note changes the cou
 
 ## Next Steps
 
-Use [Read Account Storage](../read-storage.md) to inspect a deployed counter from a client. Explore the [tutorials](../../tutorials/) for other contract designs and the [reference](../../../reference/) for the transaction lifecycle.
+The counter tracks one value. In the nine-part [Miden Bank](../../tutorials/miden-bank/index.md) tutorial, you'll track balances by depositor and asset, then test deposits and withdrawals on MockChain.
+
+To inspect a deployed counter, see [Read Account Storage](../read-storage.md). For other examples, browse the [tutorials](../../tutorials/index.md). The [reference](../../../reference/index.md) explains the transaction lifecycle.

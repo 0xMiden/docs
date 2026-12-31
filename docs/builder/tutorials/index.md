@@ -14,28 +14,31 @@ Hands-on walkthroughs for building on Miden. The [tutorials](https://github.com/
   <Card title="Miden Bank" href="./miden-bank/" eyebrow="Walkthrough · MASM">
     Write a bank in Miden Assembly. Test deposits, refusals and P2ID withdrawals locally in nine parts.
   </Card>
-  <Card title="Recipes" href="./recipes/rust/" eyebrow="Cookbook · Rust & Web">
-    Standalone how-to's for specific tasks: counter contract, create/deploy, foreign procedure invocation, React wallet, and more.
+  <Card title="Rust recipes" href="./recipes/rust/" eyebrow="Rust client">
+    Create an account, send tokens, or read a counter on another account.
   </Card>
-  <Card title="Miden node setup" href="./miden_node_setup" eyebrow="Operator">
-    Run a Miden node locally or on testnet with `midenup` and the node binary.
+  <Card title="Web recipes" href="./recipes/web/" eyebrow="TypeScript">
+    Set up the Web SDK, build a React wallet, or create several notes in one transaction.
+  </Card>
+  <Card title="Miden node setup" href="./miden_node_setup" eyebrow="Network">
+    Connect to Testnet or configure your client for a local network.
   </Card>
   <Card title="Bridging" href="./recipes/web/bridging_with_epoch_tutorial" eyebrow="Recipe · TypeScript">
     Bridge assets between Miden and EVM chains (Sepolia testnet) with the Epoch protocol intent SDK.
   </Card>
 </CardGrid>
 
-## Development helpers
+## Testing and debugging {#development-helpers}
 
 <CardGrid cols={3}>
-  <Card title="Testing with MockChain" href="./helpers/testing" eyebrow="Helper">
-    Test your contracts against MockChain for local simulation.
+  <Card title="Testing with MockChain" href="./helpers/testing" eyebrow="Rust tests">
+    Run transactions locally and check how they change account storage.
   </Card>
-  <Card title="Debugging" href="./helpers/debugging" eyebrow="Helper">
-    Interpret errors and debug common issues.
+  <Card title="Debugging" href="./helpers/debugging" eyebrow="Assertions">
+    Inspect the MASM stack to find out why an assertion failed.
   </Card>
-  <Card title="Common pitfalls" href="./helpers/pitfalls" eyebrow="Helper">
-    Avoid known issues and limitations.
+  <Card title="Common pitfalls" href="./helpers/pitfalls" eyebrow="Quick reference">
+    Check argument order, storage map keys, and empty transactions.
   </Card>
 </CardGrid>
 
