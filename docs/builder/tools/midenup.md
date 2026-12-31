@@ -39,7 +39,7 @@ Run `miden --version`. If you see "command not found," add `$CARGO_HOME/bin` (de
     The MASM interpreter, prover, and verifier. Used by every Miden program.
   </Card>
   <Card title="Miden Verify" eyebrow="Source verification">
-    `miden-verify` checks the MASM source of a public account or note.
+    `miden-verify` uploads `miden-project.toml` and `*.masm` files from the project directory (default `.`) and its subdirectories to verify a public account component or note.
   </Card>
   <Card title="Miden client" eyebrow="SDK + CLI">
     `miden-client` — accounts, transactions, notes, proving.
@@ -85,6 +85,10 @@ directory or a parent directory, the system default, then `mainnet`.
 midenup update testnet        # follow updates to the testnet toolchain
 ```
 
+Testnet `0.19.0` no longer includes `faucet-client` or `miden mint`. See [Fund a Testnet wallet](./network.md#fund-a-testnet-wallet).
+
+When upgrading to `0.19.0`, remove any `faucet-client` entry from `miden-toolchain.toml`. If the update still requests it, [reinstall the channel](../migration/01-imports-dependencies.md#check-the-testnet-cli) with your profile and any extra components you want to keep.
+
 ### Run a local node
 
 Use Docker with Compose v2.34.0 or newer. The optional `node` component in channel `0.19.0` starts a local network with node 0.18.4 and protocol 0.19.0.
@@ -121,7 +125,6 @@ Removing toolchain directories manually corrupts the `midenup` environment. Use 
 | `miden new-wallet` | `miden-client new-wallet` | Create a local wallet account |
 | `miden account` | `miden-client account` | Inspect and manage local accounts |
 | `miden client mint` | `miden-client mint` | Mint your own asset from a faucet account you control |
-| `miden mint` | `miden-faucet-client mint` | Request native test tokens from the public faucet |
 | `miden +testnet verify` | `miden-verify` | Verify MASM source for a public account or note |
 | `miden call` | `miden-client call` | Call a local account procedure |
 | `miden exec` | `miden-client exec` | Execute a compiled script without submitting a transaction |

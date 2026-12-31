@@ -69,9 +69,16 @@ The Rust client and Web SDK 0.19.1 sources map their Testnet transport default t
 
 ## Account access and funding
 
-Create the account locally using [CLI basics](../get-started/setup/cli-basics.md). Account creation locally does not publish it onchain or establish eligibility. If the selected network requires an invitation, obtain a valid unused code from the network operator through Miden's official onboarding/support channels, and register that account on that network. Keep access codes and credentials out of source control, documentation, and shared logs.
+To create a Testnet wallet, run `miden +testnet client new-wallet` in the Testnet directory you initialized above. Account creation locally does not publish it onchain or establish eligibility. If the selected network requires an invitation, obtain a valid unused code from the network operator through Miden's official onboarding/support channels, and register that account on that network. Keep access codes and credentials out of source control, documentation, and shared logs.
 
-Registration, funding, and onchain publication are distinct steps. The node may supply a funding note through its configured funding service on registration; verify receipt and consume the note through the client that owns the account. Otherwise use the supported funding route for that network. See [native-fee funding](../get-started/notes.md#bootstrap-native-fee-funding) for the bootstrap flow. Test tokens never fund Mainnet. Read the native fee asset and fee parameters from the selected chain's protocol configuration; do not assume a token named MID or a tutorial token pays gas. The checked Testnet dashboard identifies USDCx as its native asset; that does not establish Mainnet's fee asset or funding policy.
+Registration, funding, and onchain publication are distinct steps. For a local node, follow the [local funding example](../get-started/notes.md#bootstrap-native-fee-funding). Test tokens never fund Mainnet. Read the native fee asset and fee parameters from the selected chain's protocol configuration; do not assume a token named MID or a tutorial token pays gas. The checked Testnet dashboard identifies USDCx as its native asset; that does not establish Mainnet's fee asset or funding policy.
+
+### Fund a Testnet wallet
+
+1. If registration funds your wallet or you've already requested a note, skip the faucet. Otherwise, enter your Testnet address at the [Testnet faucet](https://faucet.testnet.miden.io/) and select **Send tokens**. Use **View Note on Explorer** to find the note ID.
+2. In your Testnet directory, run `miden +testnet client sync`, then `miden +testnet client notes --list consumable --account-id <ACCOUNT_ID>`. Only committed notes appear. If yours is missing, wait a few blocks and repeat both commands.
+3. Check the account ID and **Relevance**. Inspect the amount with `miden +testnet client notes --show <NOTE_ID>`. **Faucet ID** may show only a token symbol. [Check the issuing account](./usdcx-funding.mdx#identify-the-fee-asset) against `await client.feeFaucetId()` in the synced Web SDK.
+4. If your app consumes the note, skip the CLI transaction. Otherwise, run `miden +testnet client consume-notes --account <ACCOUNT_ID> <NOTE_ID>` and review the transaction before confirming. Once it commits, sync again and check the balance with `miden +testnet client account -s <ACCOUNT_ID>`.
 
 ## Before switching to Mainnet
 

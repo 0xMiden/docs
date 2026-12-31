@@ -146,16 +146,7 @@ miden +testnet client account -s <ACCOUNT_ID>
 
 The account now has a nonzero nonce and a funded vault.
 
-<details>
-<summary>Using a downloaded funding note</summary>
-
-If you request tokens through a web faucet on your network and download a note file, import it before running the sync and consume commands above:
-
-```bash title=">_ Terminal"
-miden +testnet client import <FUNDING_NOTE_FILE>
-```
-
-</details>
+This wallet uses localhost. To use the public faucet, [set up a separate Testnet client](../../tools/network.md#set-up-testnet-explicitly) and [fund a Testnet wallet](../../tools/network.md#fund-a-testnet-wallet).
 
 ## Create a New Project
 

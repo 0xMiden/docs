@@ -1,5 +1,7 @@
 import React, { type ReactNode } from "react";
-import Link from "@docusaurus/Link";
+import Link, { type Props as LinkProps } from "@docusaurus/Link";
+import { useDoc } from "@docusaurus/plugin-content-docs/client";
+import useBaseUrl from "@docusaurus/useBaseUrl";
 import clsx from "clsx";
 import styles from "./styles.module.css";
 
@@ -10,6 +12,14 @@ type CardProps = {
   eyebrow?: string;
   children?: ReactNode;
 };
+
+function RelativeDocLink({ to, ...props }: LinkProps & { to: string }) {
+  // Use the document's permalink even when the browser adds a trailing slash.
+  const { metadata } = useDoc();
+  const base = useBaseUrl(metadata.permalink, { absolute: true });
+  const { pathname, search, hash } = new URL(to, base);
+  return <Link {...props} to={pathname + search + hash} />;
+}
 
 /**
  * `<Card>` — a standalone bordered card for MDX docs. Use inside a
@@ -41,10 +51,12 @@ export default function Card({
   );
 
   if (href) {
+    const CardLink =
+      href.startsWith("./") || href.startsWith("../") ? RelativeDocLink : Link;
     return (
-      <Link to={href} className={clsx(styles.root, styles.linked)}>
+      <CardLink to={href} className={clsx(styles.root, styles.linked)}>
         {inner}
-      </Link>
+      </CardLink>
     );
   }
 
